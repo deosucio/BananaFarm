@@ -1,0 +1,46 @@
+## Interface: 16001, 11509, 11508, 11507, 11506, 11505, 11504, 11503, 20505, 20504, 40402, 40401, 50500, 120107, 120105, 120100, 110200, 110107, 110105
+## Title: Banana Farm
+## Notes: Modular farming tracker for Farm Sessions, Gold/h, Loot Valuation, Daily Progress, and XP / Quest XP.
+## Author: jp
+## Version: 1.0.0
+## IconTexture: Interface\AddOns\BananaFarm\Media\Icon
+## OptionalDeps: XPTrackerForever, TradeSkillMaster, Auctionator, Auc-Advanced
+## SavedVariables: BananaFarmDB, XPTrackerForeverDB
+## SavedVariablesPerCharacter: BananaFarmCharDB, XPTrackerForeverCharDB
+
+# Localization
+Locales\Locale.lua
+Locales\enUS.lua
+Locales\esES.lua
+
+# Core Infrastructure
+Core\Init.lua
+Core\Compat.lua
+Core\Format.lua
+Core\Price.lua
+Core\Database.lua
+Core\Session.lua
+Core\FarmSessions.lua
+Core\DailyProgress.lua
+Core\QuestXP.lua
+Core\SlashCommands.lua
+
+# UI Components
+UI\Theme.lua
+UI\Menu.lua
+UI\ModuleCard.lua
+UI\StackManager.lua
+UI\OptionsWindow.lua
+UI\LootLogWindow.lua
+UI\FarmWindow.lua
+UI\FarmDetailWindow.lua
+UI\ProgressWindow.lua
+UI\XPBar.lua
+UI\MinimapButton.lua
+UI\Toast.lua
+
+# Tracker Modules
+Modules\XPTooltip.lua
+Modules\XP.lua
+Modules\Gold.lua
+# Modules\Reputation.lua

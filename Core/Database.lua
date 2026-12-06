@@ -1,0 +1,466 @@
+local _, ns = ...
+
+local DB = {}
+ns.DB = DB
+
+local SCHEMA_VERSION = 2
+
+local function DeepCopy(value, seen)
+    if type(value) ~= "table" then
+        return value
+    end
+    seen = seen or {}
+    if seen[value] then
+        return seen[value]
+    end
+    local copy = {}
+    seen[value] = copy
+    for k, v in pairs(value) do
+        copy[DeepCopy(k, seen)] = DeepCopy(v, seen)
+    end
+    return copy
+end
+
+local function MigrateLegacySavedVariables()
+    -- One-time automatic migration from XPTrackerForever SavedVariables if BananaFarmDB is fresh
+    if type(BananaFarmDB) ~= "table" and type(XPTrackerForeverDB) == "table" then
+        BananaFarmDB = DeepCopy(XPTrackerForeverDB)
+    end
+
+    if type(BananaFarmCharDB) ~= "table" and type(XPTrackerForeverCharDB) == "table" then
+        BananaFarmCharDB = DeepCopy(XPTrackerForeverCharDB)
+    end
+end
+
+function DB:Init()
+    MigrateLegacySavedVariables()
+
+    BananaFarmDB = BananaFarmDB or {}
+    BananaFarmDB.version = BananaFarmDB.version or SCHEMA_VERSION
+    BananaFarmDB.locale = BananaFarmDB.locale or "enUS"
+    if BananaFarmDB.coinIconStyle ~= "custom" and BananaFarmDB.coinIconStyle ~= "wow" then
+        BananaFarmDB.coinIconStyle = "custom"
+    end
+
+    BananaFarmDB.window = BananaFarmDB.window or {}
+    local win = BananaFarmDB.window
+    if win.point == nil then
+        win.point = "CENTER"
+        win.relativePoint = "CENTER"
+        win.xOfs = 0
+        win.yOfs = 140
+    end
+    if win.shown == nil then
+        win.shown = true
+    end
+    if win.locked == nil then
+        win.locked = false
+    end
+    if type(win.width) ~= "number" then
+        win.width = (ns.Theme and ns.Theme.DEFAULT_WIDTH) or 225
+    end
+
+    BananaFarmDB.modules = BananaFarmDB.modules or {}
+    BananaFarmDB.activities = BananaFarmDB.activities or {}
+    BananaFarmCharDB = BananaFarmCharDB or {}
+end
+
+function DB:InitModule(mod)
+    if not mod or not mod.id then
+        return
+    end
+    self:Init()
+
+    BananaFarmDB.modules[mod.id] = BananaFarmDB.modules[mod.id] or {}
+    local modDB = BananaFarmDB.modules[mod.id]
+
+    if modDB.enabled == nil then
+        modDB.enabled = (mod.defaultEnabled ~= false)
+    end
+    if modDB.minimized == nil then
+        modDB.minimized = false
+    end
+    modDB.visible = modDB.visible or {}
+
+    if type(mod.metrics) == "table" then
+        for _, metric in ipairs(mod.metrics) do
+            if modDB.visible[metric.key] == nil then
+                modDB.visible[metric.key] = metric.default and true or false
+            end
+        end
+        if modDB.minimizedMetric == nil then
+            modDB.minimizedMetric = mod.defaultMinimizedMetric or (mod.metrics[1] and mod.metrics[1].key) or nil
+        end
+    end
+
+    BananaFarmCharDB[mod.id] = BananaFarmCharDB[mod.id] or {}
+end
+
+function DB:GetWindowConfig()
+    self:Init()
+    return BananaFarmDB.window
+end
+
+function DB:SaveWindowPosition(point, relativePoint, xOfs, yOfs)
+    local win = self:GetWindowConfig()
+    win.point = point
+    win.relativePoint = relativePoint
+    win.xOfs = xOfs
+    win.yOfs = yOfs
+end
+
+function DB:ResetWindowPosition()
+    local win = self:GetWindowConfig()
+    win.point = "CENTER"
+    win.relativePoint = "CENTER"
+    win.xOfs = 0
+    win.yOfs = 140
+    win.shown = true
+end
+
+function DB:IsWindowShown()
+    return self:GetWindowConfig().shown ~= false
+end
+
+function DB:SetWindowShown(shown)
+    self:GetWindowConfig().shown = shown and true or false
+end
+
+function DB:IsWindowLocked()
+    return self:GetWindowConfig().locked == true
+end
+
+function DB:SetWindowLocked(locked)
+    self:GetWindowConfig().locked = locked and true or false
+    if ns.StackManager and ns.StackManager.RefreshLockState then
+        ns.StackManager:RefreshLockState()
+    end
+end
+
+function DB:GetWindowWidth()
+    local win = self:GetWindowConfig()
+    local defaultW = (ns.Theme and ns.Theme.DEFAULT_WIDTH) or 225
+    local minW = (ns.Theme and ns.Theme.MIN_WIDTH) or 175
+    local maxW = (ns.Theme and ns.Theme.MAX_WIDTH) or 450
+    local w = tonumber(win.width) or defaultW
+    if w < minW then
+        return minW
+    elseif w > maxW then
+        return maxW
+    end
+    return w
+end
+
+function DB:SetWindowWidth(width)
+    local minW = (ns.Theme and ns.Theme.MIN_WIDTH) or 175
+    local maxW = (ns.Theme and ns.Theme.MAX_WIDTH) or 450
+    local clamped = math.max(minW, math.min(maxW, math.floor((width or 225) + 0.5)))
+    self:GetWindowConfig().width = clamped
+    return clamped
+end
+
+function DB:GetLocale()
+    self:Init()
+    return BananaFarmDB.locale or "enUS"
+end
+
+function DB:SetLocale(localeCode)
+    self:Init()
+    BananaFarmDB.locale = localeCode or "enUS"
+    ns:ApplyLocale(BananaFarmDB.locale)
+end
+
+function DB:GetCoinIconStyle()
+    self:Init()
+    if BananaFarmDB.coinIconStyle == "wow" then
+        return "wow"
+    end
+    return "custom"
+end
+
+function DB:SetCoinIconStyle(style)
+    self:Init()
+    BananaFarmDB.coinIconStyle = (style == "wow") and "wow" or "custom"
+    if ns.StackManager then
+        ns.StackManager:RefreshValues()
+    end
+    if ns.OptionsWindow and ns.OptionsWindow.Refresh then
+        ns.OptionsWindow:Refresh()
+    end
+    if ns.FarmWindow and ns.FarmWindow.Refresh then
+        ns.FarmWindow:Refresh()
+    end
+    if ns.ProgressWindow and ns.ProgressWindow.Refresh then
+        ns.ProgressWindow:Refresh()
+    end
+    if ns.LootLogWindow and ns.LootLogWindow.Refresh then
+        ns.LootLogWindow:Refresh()
+    end
+end
+
+function DB:GetModuleDB(moduleId)
+    self:Init()
+    BananaFarmDB.modules[moduleId] = BananaFarmDB.modules[moduleId] or {
+        enabled = true,
+        minimized = false,
+        visible = {},
+    }
+    return BananaFarmDB.modules[moduleId]
+end
+
+function DB:GetCharModuleDB(moduleId)
+    self:Init()
+    BananaFarmCharDB[moduleId] = BananaFarmCharDB[moduleId] or {}
+    return BananaFarmCharDB[moduleId]
+end
+
+function DB:IsModuleEnabled(moduleId)
+    return self:GetModuleDB(moduleId).enabled ~= false
+end
+
+function DB:SetModuleEnabled(moduleId, enabled)
+    local modDB = self:GetModuleDB(moduleId)
+    modDB.enabled = enabled and true or false
+    if ns.StackManager then
+        ns.StackManager:RelayoutAll()
+        ns.StackManager:RefreshValues()
+    end
+end
+
+function DB:ToggleModule(moduleId)
+    self:SetModuleEnabled(moduleId, not self:IsModuleEnabled(moduleId))
+end
+
+function DB:IsModuleMinimized(moduleId)
+    return self:GetModuleDB(moduleId).minimized == true
+end
+
+function DB:SetModuleMinimized(moduleId, minimized)
+    local modDB = self:GetModuleDB(moduleId)
+    modDB.minimized = minimized and true or false
+    if ns.StackManager then
+        ns.StackManager:RelayoutModule(moduleId)
+        ns.StackManager:RefreshModuleValues(moduleId)
+    end
+end
+
+function DB:ToggleModuleMinimized(moduleId)
+    self:SetModuleMinimized(moduleId, not self:IsModuleMinimized(moduleId))
+end
+
+function DB:GetMinimizedMetric(moduleId)
+    local modDB = self:GetModuleDB(moduleId)
+    if modDB.minimizedMetric then
+        return modDB.minimizedMetric
+    end
+    local mod = ns:GetModule(moduleId)
+    if mod then
+        return mod.defaultMinimizedMetric or (mod.metrics and mod.metrics[1] and mod.metrics[1].key) or nil
+    end
+    return nil
+end
+
+function DB:SetMinimizedMetric(moduleId, metricKey)
+    local modDB = self:GetModuleDB(moduleId)
+    modDB.minimizedMetric = metricKey
+    if ns.StackManager then
+        ns.StackManager:RefreshModuleValues(moduleId)
+    end
+end
+
+function DB:IsMetricEnabled(moduleId, metricKey)
+    local modDB = self:GetModuleDB(moduleId)
+    if modDB.visible and modDB.visible[metricKey] ~= nil then
+        return modDB.visible[metricKey]
+    end
+    local mod = ns:GetModule(moduleId)
+    if mod and mod.metrics then
+        for _, metric in ipairs(mod.metrics) do
+            if metric.key == metricKey then
+                return metric.default and true or false
+            end
+        end
+    end
+    return false
+end
+
+function DB:SetMetricEnabled(moduleId, metricKey, enabled)
+    local modDB = self:GetModuleDB(moduleId)
+    modDB.visible[metricKey] = enabled and true or false
+    if ns.StackManager then
+        ns.StackManager:RelayoutModule(moduleId)
+        ns.StackManager:RefreshModuleValues(moduleId)
+    end
+end
+
+function DB:ToggleMetric(moduleId, metricKey)
+    self:SetMetricEnabled(moduleId, metricKey, not self:IsMetricEnabled(moduleId, metricKey))
+end
+
+function DB:ResetModuleMetrics(moduleId)
+    local mod = ns:GetModule(moduleId)
+    if not mod or not mod.metrics then
+        return
+    end
+    local modDB = self:GetModuleDB(moduleId)
+    for _, metric in ipairs(mod.metrics) do
+        modDB.visible[metric.key] = metric.default and true or false
+    end
+    if ns.StackManager then
+        ns.StackManager:RelayoutModule(moduleId)
+        ns.StackManager:RefreshModuleValues(moduleId)
+    end
+end
+
+function DB:SetAllModuleMetrics(moduleId, enabled)
+    local mod = ns:GetModule(moduleId)
+    if not mod or not mod.metrics then
+        return
+    end
+    local modDB = self:GetModuleDB(moduleId)
+    local state = enabled and true or false
+    for _, metric in ipairs(mod.metrics) do
+        modDB.visible[metric.key] = state
+    end
+    if ns.StackManager then
+        ns.StackManager:RelayoutModule(moduleId)
+        ns.StackManager:RefreshModuleValues(moduleId)
+    end
+end
+
+-- =============================================================================
+-- Farm Detail HUD & Dungeon Auto-Open Configuration
+-- =============================================================================
+
+function DB:GetFarmDetailConfig()
+    self:Init()
+    BananaFarmDB.farmSessions = BananaFarmDB.farmSessions or {}
+    if type(BananaFarmDB.farmSessions.detailWindow) ~= "table" then
+        BananaFarmDB.farmSessions.detailWindow = {}
+    end
+    local cfg = BananaFarmDB.farmSessions.detailWindow
+    if cfg.autoOpenDungeon == nil then
+        cfg.autoOpenDungeon = true
+    end
+    if cfg.point == nil then
+        cfg.point = "CENTER"
+        cfg.relativePoint = "CENTER"
+        cfg.xOfs = 280
+        cfg.yOfs = 80
+    end
+    if cfg.locked == nil then
+        cfg.locked = false
+    end
+    if type(cfg.width) ~= "number" or cfg.width < 280 or cfg.width > 440 then
+        cfg.width = 320
+    end
+    return cfg
+end
+
+function DB:IsAutoOpenDungeonFarmEnabled()
+    return self:GetFarmDetailConfig().autoOpenDungeon == true
+end
+
+function DB:SetAutoOpenDungeonFarmEnabled(enabled)
+    self:GetFarmDetailConfig().autoOpenDungeon = enabled and true or false
+end
+
+function DB:SaveFarmDetailWindowPosition(point, relativePoint, xOfs, yOfs)
+    local cfg = self:GetFarmDetailConfig()
+    cfg.point = point or "CENTER"
+    cfg.relativePoint = relativePoint or point or "CENTER"
+    cfg.xOfs = xOfs or 0
+    cfg.yOfs = yOfs or 0
+end
+
+-- =============================================================================
+-- Progress Window Table Column Visibility
+-- =============================================================================
+
+function DB:GetProgressTableHiddenColumns(tableKey)
+    self:Init()
+    BananaFarmDB.progressTables = BananaFarmDB.progressTables or {}
+    if type(BananaFarmDB.progressTables[tableKey]) ~= "table" then
+        BananaFarmDB.progressTables[tableKey] = {}
+    end
+    return BananaFarmDB.progressTables[tableKey]
+end
+
+function DB:IsProgressColumnVisible(tableKey, colKey)
+    local hidden = self:GetProgressTableHiddenColumns(tableKey)
+    return hidden[colKey] ~= true
+end
+
+function DB:SetProgressColumnVisible(tableKey, colKey, visible)
+    local hidden = self:GetProgressTableHiddenColumns(tableKey)
+    if visible then
+        hidden[colKey] = nil
+    else
+        hidden[colKey] = true
+    end
+end
+
+function DB:ResetProgressTableColumns(tableKey)
+    self:Init()
+    BananaFarmDB.progressTables = BananaFarmDB.progressTables or {}
+    BananaFarmDB.progressTables[tableKey] = {}
+end
+
+-- =============================================================================
+-- Experience Bar Configuration (Mode A: overlay, Mode B: custom, or blizzard)
+-- =============================================================================
+
+function DB:GetXPBarConfig()
+    self:Init()
+    if type(BananaFarmDB.xpBar) ~= "table" then
+        BananaFarmDB.xpBar = {}
+    end
+    local cfg = BananaFarmDB.xpBar
+    if cfg.mode ~= "overlay" and cfg.mode ~= "custom" and cfg.mode ~= "blizzard" then
+        cfg.mode = "overlay"
+    end
+    if cfg.showIncomplete == nil then
+        cfg.showIncomplete = false
+    end
+    if cfg.hideBlizzardInCustom == nil then
+        cfg.hideBlizzardInCustom = true
+    end
+    if cfg.locked == nil then
+        cfg.locked = false
+    end
+    if type(cfg.width) ~= "number" or cfg.width < 220 or cfg.width > 1200 then
+        cfg.width = 560
+    end
+    if type(cfg.height) ~= "number" or cfg.height < 12 or cfg.height > 32 then
+        cfg.height = 18
+    end
+    if cfg.point == nil then
+        cfg.point = "BOTTOM"
+        cfg.relativePoint = "BOTTOM"
+        cfg.xOfs = 0
+        cfg.yOfs = 58
+    end
+    return cfg
+end
+
+function DB:GetXPBarMode()
+    return self:GetXPBarConfig().mode
+end
+
+function DB:SetXPBarMode(mode)
+    if mode ~= "overlay" and mode ~= "custom" and mode ~= "blizzard" then
+        return
+    end
+    self:GetXPBarConfig().mode = mode
+    if ns.XPBar and ns.XPBar.ApplyMode then
+        ns.XPBar:ApplyMode()
+    end
+end
+
+function DB:SaveXPBarPosition(point, relativePoint, xOfs, yOfs)
+    local cfg = self:GetXPBarConfig()
+    cfg.point = point or "BOTTOM"
+    cfg.relativePoint = relativePoint or point or "BOTTOM"
+    cfg.xOfs = xOfs or 0
+    cfg.yOfs = yOfs or 58
+end

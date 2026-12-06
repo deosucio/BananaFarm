@@ -1,0 +1,15 @@
+# Secrets & local environment variables
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*.bak
+*.tmp
+*~

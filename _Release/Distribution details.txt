@@ -1,0 +1,8 @@
+I. Project name
+Banana Farm (XP & Gold Tracker)
+
+II. Slug
+banana-farm
+
+III. Summary:
+Modular, lightweight session tracker for World of Warcraft that monitors real-time XP, leveling rates, gold flow, loot value, and farming sessions.

@@ -1,0 +1,6 @@
+=======
+
+v1.0.0 — Initial Release of Banana Farm
++ Complete Modular Tracker: Real-time XP, leveling rates, Gold & Loot tracking, Daily Progress charts, Daily Summary, Level Summary, and Farming Sessions with Farm Detail & Loot HUD.
++ Multi-Flavor Compatibility: Supports WoW Classic Era, Classic Progression / TBC / MoP, and Retail (Midnight 12.x).
++ Localization: Full English (enUS) and Spanish (esES) support.

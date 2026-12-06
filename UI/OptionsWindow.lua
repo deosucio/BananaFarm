@@ -1,0 +1,1066 @@
+local _, ns = ...
+
+local Theme = ns.Theme
+local Format = ns.Format
+
+local OptionsWindow = {
+    standaloneFrame = nil,
+    blizzardPanel = nil,
+    blizzardCategory = nil,
+    instances = {},
+}
+ns.OptionsWindow = OptionsWindow
+
+local WINDOW_WIDTH = 520
+local WINDOW_HEIGHT = 540
+
+local function ResolveMetricMenuLabel(metric)
+    if metric.menuLabelKey then
+        return ns.L[metric.menuLabelKey]
+    end
+    return metric.menuLabel or metric.key
+end
+
+-- Helper: crisp dark themed checkbox
+local function CreateCheckbox(parent, width, palette, labelGetter, isCheckedFn, onToggleFn)
+    local pal = palette or Theme.PALETTES.default
+    local accent = pal.accent
+
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width or 200, 20)
+    btn:RegisterForClicks("LeftButtonUp")
+
+    local hoverBg = Theme:CreateSolidTexture(btn, "BACKGROUND", accent[1], accent[2], accent[3], 0.14)
+    hoverBg:SetAllPoints(btn)
+    hoverBg:Hide()
+
+    local box = Theme:CreateSolidTexture(btn, "ARTWORK", accent[1], accent[2], accent[3], 0.75)
+    box:SetDrawLayer("ARTWORK", 0)
+    box:SetSize(12, 12)
+    box:SetPoint("LEFT", btn, "LEFT", 2, 0)
+
+    local inner = Theme:CreateSolidTexture(btn, "ARTWORK", 0.04, 0.04, 0.04, 0.95)
+    inner:SetDrawLayer("ARTWORK", 2)
+    inner:SetSize(10, 10)
+    inner:SetPoint("CENTER", box, "CENTER", 0, 0)
+
+    local fill = Theme:CreateSolidTexture(btn, "OVERLAY", accent[1], accent[2], accent[3], 1)
+    fill:SetDrawLayer("OVERLAY", 2)
+    fill:SetSize(6, 6)
+    fill:SetPoint("CENTER", box, "CENTER", 0, 0)
+
+    local label = btn:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(label, 0.95, 0.95, 0.95, 12)
+    Theme:SetSingleLine(label)
+    label:SetPoint("LEFT", box, "RIGHT", 7, 0)
+    label:SetPoint("RIGHT", btn, "RIGHT", -2, 0)
+    label:SetJustifyH("LEFT")
+
+    function btn:Refresh()
+        if labelGetter then
+            label:SetText(type(labelGetter) == "function" and labelGetter() or labelGetter)
+        end
+        local checked = isCheckedFn and isCheckedFn() or false
+        if checked then
+            fill:Show()
+            Theme:SetSolidColor(box, accent[1], accent[2], accent[3], 0.95)
+        else
+            fill:Hide()
+            Theme:SetSolidColor(box, accent[1], accent[2], accent[3], 0.42)
+        end
+    end
+
+    btn:SetScript("OnEnter", function()
+        hoverBg:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        hoverBg:Hide()
+    end)
+    btn:SetScript("OnClick", function()
+        if onToggleFn then
+            onToggleFn()
+        end
+        OptionsWindow:Refresh()
+    end)
+
+    return btn
+end
+
+-- Helper: crisp dark themed radio button
+local function CreateRadio(parent, width, palette, labelGetter, isCheckedFn, onSelectFn)
+    local pal = palette or Theme.PALETTES.default
+    local accent = pal.accent
+
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width or 150, 20)
+    btn:RegisterForClicks("LeftButtonUp")
+
+    local hoverBg = Theme:CreateSolidTexture(btn, "BACKGROUND", accent[1], accent[2], accent[3], 0.14)
+    hoverBg:SetAllPoints(btn)
+    hoverBg:Hide()
+
+    local box = Theme:CreateSolidTexture(btn, "ARTWORK", accent[1], accent[2], accent[3], 0.75)
+    box:SetDrawLayer("ARTWORK", 0)
+    box:SetSize(10, 10)
+    box:SetPoint("LEFT", btn, "LEFT", 3, 0)
+
+    local inner = Theme:CreateSolidTexture(btn, "ARTWORK", 0.04, 0.04, 0.04, 0.95)
+    inner:SetDrawLayer("ARTWORK", 2)
+    inner:SetSize(8, 8)
+    inner:SetPoint("CENTER", box, "CENTER", 0, 0)
+
+    local fill = Theme:CreateSolidTexture(btn, "OVERLAY", accent[1], accent[2], accent[3], 1)
+    fill:SetDrawLayer("OVERLAY", 2)
+    fill:SetSize(4, 4)
+    fill:SetPoint("CENTER", box, "CENTER", 0, 0)
+
+    local label = btn:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(label, 0.95, 0.95, 0.95, 12)
+    Theme:SetSingleLine(label)
+    label:SetPoint("LEFT", box, "RIGHT", 7, 0)
+    label:SetPoint("RIGHT", btn, "RIGHT", -2, 0)
+    label:SetJustifyH("LEFT")
+
+    function btn:Refresh()
+        if labelGetter then
+            label:SetText(type(labelGetter) == "function" and labelGetter() or labelGetter)
+        end
+        local checked = isCheckedFn and isCheckedFn() or false
+        if checked then
+            fill:Show()
+            Theme:SetSolidColor(box, accent[1], accent[2], accent[3], 0.95)
+            label:SetTextColor(accent[1], accent[2], accent[3])
+        else
+            fill:Hide()
+            Theme:SetSolidColor(box, accent[1], accent[2], accent[3], 0.42)
+            label:SetTextColor(0.92, 0.92, 0.92)
+        end
+    end
+
+    btn:SetScript("OnEnter", function()
+        hoverBg:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        hoverBg:Hide()
+    end)
+    btn:SetScript("OnClick", function()
+        if onSelectFn then
+            onSelectFn()
+        end
+        OptionsWindow:Refresh()
+    end)
+
+    return btn
+end
+
+-- Helper: crisp dark themed action button
+local function CreateActionButton(parent, width, height, palette, labelGetter, onClickFn)
+    local pal = palette or Theme.PALETTES.default
+    local accent = pal.accent
+
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width or 120, height or 22)
+    btn:RegisterForClicks("LeftButtonUp")
+    Theme:ApplyCardStyle(btn, 0.78, 0.48, accent, pal.cardBg)
+
+    local label = btn:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(label, accent[1], accent[2], accent[3], 12)
+    Theme:SetSingleLine(label)
+    label:SetPoint("LEFT", btn, "LEFT", 6, 0)
+    label:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    label:SetJustifyH("CENTER")
+
+    function btn:Refresh()
+        if labelGetter then
+            label:SetText(type(labelGetter) == "function" and labelGetter() or labelGetter)
+        end
+    end
+
+    btn:SetScript("OnEnter", function()
+        Theme:ApplyCardStyle(btn, 0.92, 0.92, accent, pal.menuBg)
+        label:SetTextColor(pal.accentBright[1], pal.accentBright[2], pal.accentBright[3])
+    end)
+    btn:SetScript("OnLeave", function()
+        Theme:ApplyCardStyle(btn, 0.78, 0.48, accent, pal.cardBg)
+        label:SetTextColor(accent[1], accent[2], accent[3])
+    end)
+    btn:SetScript("OnClick", function(self)
+        if onClickFn then
+            onClickFn(self)
+        end
+        OptionsWindow:Refresh()
+    end)
+
+    return btn
+end
+
+local function CreateSectionHeader(parent, palette, textGetter)
+    local pal = palette or Theme.PALETTES.default
+    local accent = pal.accent
+
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetHeight(18)
+
+    local fs = holder:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(fs, accent[1], accent[2], accent[3], 13)
+    Theme:SetSingleLine(fs)
+    fs:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+    fs:SetJustifyH("LEFT")
+
+    local line = Theme:CreateSolidTexture(holder, "ARTWORK", accent[1], accent[2], accent[3], 0.35)
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+
+    function holder:Refresh()
+        fs:SetText(type(textGetter) == "function" and textGetter() or textGetter)
+    end
+
+    return holder
+end
+
+-- Builds the shared tabbed options UI inside any container frame (standalone window or Blizzard AddOns panel)
+local function BuildTabbedOptionsUI(container, isEmbedded)
+    local instance = {
+        container = container,
+        isEmbedded = isEmbedded,
+        activeTab = "general",
+        tabs = {},
+        pages = {},
+        refreshables = {},
+    }
+
+    local function Track(widget)
+        table.insert(instance.refreshables, widget)
+        return widget
+    end
+
+    -- Tab bar
+    local tabBar = CreateFrame("Frame", nil, container)
+    tabBar:SetHeight(26)
+    tabBar:SetPoint("TOPLEFT", container, "TOPLEFT", 12, isEmbedded and -46 or -36)
+    tabBar:SetPoint("TOPRIGHT", container, "TOPRIGHT", -12, isEmbedded and -46 or -36)
+
+    local tabDefs = {
+        { id = "general", labelKey = "MENU_GENERAL", palette = Theme.PALETTES.blue },
+        { id = "xp", labelKey = "MODULE_XP_TITLE", palette = Theme.PALETTES.xp },
+        { id = "gold", labelKey = "MODULE_GOLD_TITLE", palette = Theme.PALETTES.gold },
+    }
+
+    -- Content container below tabs
+    local pageHost = CreateFrame("Frame", nil, container)
+    pageHost:SetPoint("TOPLEFT", tabBar, "BOTTOMLEFT", 0, -6)
+    pageHost:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -12, 12)
+    Theme:ApplyCardStyle(pageHost, 0.45, 0.25, Theme.COLORS.HEADER_BLUE, Theme.COLORS.HEADER_BLUE_BG)
+
+    local function SelectTab(tabId)
+        instance.activeTab = tabId
+        for _, def in ipairs(tabDefs) do
+            local tabBtn = instance.tabs[def.id]
+            local page = instance.pages[def.id]
+            local pageScroll = instance.pageScrolls and instance.pageScrolls[def.id]
+            local isSelected = (def.id == tabId)
+            if pageScroll then
+                if isSelected then
+                    pageScroll:Show()
+                else
+                    pageScroll:Hide()
+                end
+            elseif page then
+                if isSelected then
+                    page:Show()
+                else
+                    page:Hide()
+                end
+            end
+            if tabBtn then
+                local pal = def.palette
+                if isSelected then
+                    Theme:ApplyCardStyle(tabBtn, 0.92, 0.85, pal.accent, pal.menuBg)
+                    tabBtn._label:SetTextColor(pal.accentBright[1], pal.accentBright[2], pal.accentBright[3])
+                    Theme:ApplyCardStyle(pageHost, 0.48, 0.30, pal.accent, pal.cardBg)
+                else
+                    Theme:ApplyCardStyle(tabBtn, 0.55, 0.25, pal.accent, { 0.05, 0.05, 0.05 })
+                    tabBtn._label:SetTextColor(pal.accent[1] * 0.85, pal.accent[2] * 0.85, pal.accent[3] * 0.85)
+                end
+            end
+        end
+    end
+
+    instance.pageScrolls = {}
+    local tabWidth = (#tabDefs > 3) and 118 or 148
+    for i, def in ipairs(tabDefs) do
+        local tabBtn = CreateFrame("Button", nil, tabBar)
+        tabBtn:SetSize(tabWidth, 24)
+        tabBtn:SetPoint("LEFT", tabBar, "LEFT", (i - 1) * (tabWidth + 6), 0)
+        tabBtn:RegisterForClicks("LeftButtonUp")
+
+        local label = tabBtn:CreateFontString(nil, "OVERLAY")
+        Theme:ApplyFont(label, def.palette.accent[1], def.palette.accent[2], def.palette.accent[3], 12)
+        Theme:SetSingleLine(label)
+        label:SetPoint("CENTER", tabBtn, "CENTER", 0, 0)
+        tabBtn._label = label
+
+        function tabBtn:Refresh()
+            self._label:SetText(ns.L[def.labelKey])
+        end
+        Track(tabBtn)
+
+        tabBtn:SetScript("OnClick", function()
+            SelectTab(def.id)
+        end)
+
+        instance.tabs[def.id] = tabBtn
+
+        local scroll = CreateFrame("ScrollFrame", nil, pageHost)
+        scroll:SetPoint("TOPLEFT", pageHost, "TOPLEFT", 12, -10)
+        scroll:SetPoint("BOTTOMRIGHT", pageHost, "BOTTOMRIGHT", -12, 10)
+        scroll:EnableMouseWheel(true)
+        scroll:Hide()
+
+        local page = CreateFrame("Frame", nil, scroll)
+        page:SetSize(468, 420)
+        scroll:SetScrollChild(page)
+
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local contentH = page:GetHeight() or 0
+            local viewH = self:GetHeight() or 0
+            local maxScroll = math.max(0, contentH - viewH)
+            if maxScroll <= 0 then
+                self:SetVerticalScroll(0)
+                return
+            end
+            local cur = self:GetVerticalScroll() or 0
+            local nextVal = math.max(0, math.min(maxScroll, cur - (delta * 28)))
+            self:SetVerticalScroll(nextVal)
+        end)
+        scroll:SetScript("OnShow", function(self)
+            local w = self:GetWidth()
+            if w and w > 40 then
+                page:SetWidth(w)
+            end
+            self:SetVerticalScroll(0)
+        end)
+
+        instance.pageScrolls[def.id] = scroll
+        instance.pages[def.id] = page
+    end
+
+    -- =========================================================================
+    -- TAB 1: GENERAL
+    -- =========================================================================
+    do
+        local page = instance.pages.general
+        local pal = Theme.PALETTES.blue
+        local y = 0
+
+        -- Active Modules
+        local hMod = Track(CreateSectionHeader(page, pal, function() return ns.L["MENU_MODULES"] end))
+        hMod:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hMod:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 24
+
+        local modIndex = 0
+        for _, mod in ns:IterateModules() do
+            local modId = mod.id
+            local modPal = Theme:GetModulePalette(mod)
+            local cb = Track(CreateCheckbox(
+                page,
+                210,
+                modPal,
+                function()
+                    return mod.titleKey and ns.L[mod.titleKey] or (mod.title or mod.id)
+                end,
+                function()
+                    return ns.DB:IsModuleEnabled(modId)
+                end,
+                function()
+                    ns.DB:ToggleModule(modId)
+                end
+            ))
+            cb:SetPoint("TOPLEFT", page, "TOPLEFT", (modIndex % 2) * 225, y - math.floor(modIndex / 2) * 22)
+            modIndex = modIndex + 1
+        end
+        y = y - (math.max(1, math.ceil(modIndex / 2)) * 22) - 10
+
+        -- Language
+        local hLang = Track(CreateSectionHeader(page, pal, function() return ns.L["MENU_LANGUAGE"] end))
+        hLang:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hLang:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 24
+
+        local langOpts = {
+            { code = "enUS", key = "LANG_ENUS" },
+            { code = "esES", key = "LANG_ESES" },
+            { code = "auto", key = "LANG_AUTO" },
+        }
+        for i, opt in ipairs(langOpts) do
+            local code = opt.code
+            local rb = Track(CreateRadio(
+                page,
+                148,
+                pal,
+                function() return ns.L[opt.key] end,
+                function() return ns.DB:GetLocale() == code end,
+                function() ns.DB:SetLocale(code) end
+            ))
+            rb:SetPoint("TOPLEFT", page, "TOPLEFT", (i - 1) * 154, y)
+        end
+        y = y - 30
+
+        -- Coin Icons
+        local hCoins = Track(CreateSectionHeader(page, pal, function() return ns.L["OPTIONS_COIN_ICONS_SECTION"] end))
+        hCoins:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hCoins:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 24
+
+        local coinOpts = {
+            { style = "custom", key = "OPTIONS_COIN_ICONS_CUSTOM" },
+            { style = "wow", key = "OPTIONS_COIN_ICONS_WOW" },
+        }
+        for i, opt in ipairs(coinOpts) do
+            local style = opt.style
+            local rb = Track(CreateRadio(
+                page,
+                220,
+                pal,
+                function()
+                    local icons = Format.GetCoinIcons(style)
+                    return string.format("%s  %s%s%s", ns.L[opt.key], icons.gold, icons.silver, icons.copper)
+                end,
+                function() return ns.DB:GetCoinIconStyle() == style end,
+                function() ns.DB:SetCoinIconStyle(style) end
+            ))
+            rb:SetPoint("TOPLEFT", page, "TOPLEFT", (i - 1) * 230, y)
+        end
+        y = y - 30
+
+        -- Window & Layout
+        local hWin = Track(CreateSectionHeader(page, pal, function() return ns.L["OPTIONS_WINDOW_SECTION"] end))
+        hWin:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hWin:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 24
+
+        local lockCb = Track(CreateCheckbox(
+            page,
+            230,
+            pal,
+            function() return ns.L["MENU_LOCK_WINDOW"] end,
+            function() return ns.DB:IsWindowLocked() end,
+            function() ns.DB:SetWindowLocked(not ns.DB:IsWindowLocked()) end
+        ))
+        lockCb:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+        local shownCb = Track(CreateCheckbox(
+            page,
+            210,
+            pal,
+            function() return ns.L["OPTIONS_SHOW_TRACKER"] end,
+            function() return ns.DB:IsWindowShown() end,
+            function()
+                if ns.StackManager then
+                    ns.StackManager:ToggleWindow()
+                end
+            end
+        ))
+        shownCb:SetPoint("TOPLEFT", page, "TOPLEFT", 235, y)
+        y = y - 28
+
+        -- Width controls
+        local widthLabel = page:CreateFontString(nil, "OVERLAY")
+        Theme:ApplyFont(widthLabel, 0.92, 0.92, 0.92, 12)
+        widthLabel:SetPoint("TOPLEFT", page, "TOPLEFT", 2, y - 4)
+        Track({
+            Refresh = function()
+                widthLabel:SetText(string.format(ns.L["OPTIONS_WIDTH_FMT"], ns.DB:GetWindowWidth()))
+            end,
+        })
+
+        local btnMinus = Track(CreateActionButton(page, 40, 22, pal, "-10", function()
+            if ns.StackManager then
+                ns.StackManager:SetWidth(ns.DB:GetWindowWidth() - 10, true)
+            end
+        end))
+        btnMinus:SetPoint("TOPLEFT", page, "TOPLEFT", 160, y)
+
+        local btnPlus = Track(CreateActionButton(page, 40, 22, pal, "+10", function()
+            if ns.StackManager then
+                ns.StackManager:SetWidth(ns.DB:GetWindowWidth() + 10, true)
+            end
+        end))
+        btnPlus:SetPoint("LEFT", btnMinus, "RIGHT", 6, 0)
+
+        local btnResetW = Track(CreateActionButton(page, 115, 22, pal, function() return ns.L["OPTIONS_RESET_WIDTH"] end, function()
+            if ns.StackManager then
+                ns.StackManager:SetWidth(Theme.DEFAULT_WIDTH, true)
+            end
+        end))
+        btnResetW:SetPoint("LEFT", btnPlus, "RIGHT", 8, 0)
+        y = y - 34
+
+        -- Dungeon Farming Auto-Open
+        local cbAutoDungeon = Track(CreateCheckbox(
+            page,
+            380,
+            pal,
+            function() return ns.L["OPTIONS_AUTO_OPEN_DUNGEON_FARM"] end,
+            function() return ns.DB:IsAutoOpenDungeonFarmEnabled() end,
+            function()
+                ns.DB:SetAutoOpenDungeonFarmEnabled(not ns.DB:IsAutoOpenDungeonFarmEnabled())
+            end
+        ))
+        cbAutoDungeon:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        y = y - 28
+
+        -- Actions
+        local hAct = Track(CreateSectionHeader(page, pal, function() return ns.L["OPTIONS_ACTIONS_SECTION"] end))
+        hAct:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hAct:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 26
+
+        local btnResetAll = Track(CreateActionButton(page, 185, 24, pal, function() return ns.L["MENU_RESET_ALL_SESSIONS"] end, function()
+            ns.Session:ResetAll(true)
+        end))
+        btnResetAll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+        local btnCenter = Track(CreateActionButton(page, 150, 24, pal, function() return ns.L["MENU_CENTER_WINDOW"] end, function()
+            if ns.StackManager then
+                ns.StackManager:CenterWindow()
+            end
+        end))
+        btnCenter:SetPoint("LEFT", btnResetAll, "RIGHT", 10, 0)
+    end
+
+    -- =========================================================================
+    -- Helper: Module Indicators + Minimized Priority selector block
+    -- =========================================================================
+    local function BuildModuleIndicatorsBlock(page, mod, pal, startY)
+        local y = startY
+        local hInd = Track(CreateSectionHeader(page, pal, function() return ns.L["MENU_SHOW_INDICATORS"] end))
+        hInd:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hInd:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 22
+
+        local metrics = mod.metrics or {}
+        for i, metric in ipairs(metrics) do
+            local mKey = metric.key
+            local col = (i - 1) % 2
+            local rowIdx = math.floor((i - 1) / 2)
+            local cb = Track(CreateCheckbox(
+                page,
+                220,
+                pal,
+                function() return ResolveMetricMenuLabel(metric) end,
+                function() return ns.DB:IsMetricEnabled(mod.id, mKey) end,
+                function() ns.DB:ToggleMetric(mod.id, mKey) end
+            ))
+            cb:SetPoint("TOPLEFT", page, "TOPLEFT", col * 230, y - (rowIdx * 19))
+        end
+
+        local numRows = math.ceil(#metrics / 2)
+        y = y - (numRows * 19) - 6
+
+        local btnDef = Track(CreateActionButton(page, 140, 20, pal, function() return ns.L["MENU_RESTORE_DEFAULTS"] end, function()
+            ns.DB:ResetModuleMetrics(mod.id)
+        end))
+        btnDef:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+        local btnAll = Track(CreateActionButton(page, 110, 20, pal, function() return ns.L["MENU_SHOW_ALL"] end, function()
+            ns.DB:SetAllModuleMetrics(mod.id, true)
+        end))
+        btnAll:SetPoint("LEFT", btnDef, "RIGHT", 8, 0)
+
+        local btnNone = Track(CreateActionButton(page, 110, 20, pal, function() return ns.L["MENU_HIDE_ALL"] end, function()
+            ns.DB:SetAllModuleMetrics(mod.id, false)
+        end))
+        btnNone:SetPoint("LEFT", btnAll, "RIGHT", 8, 0)
+        y = y - 28
+
+        -- Dedicated section below Show Indicators: Minimized Indicator (radio grid)
+        local hMin = Track(CreateSectionHeader(page, pal, function() return ns.L["MENU_MINIMIZED_INDICATOR"] end))
+        hMin:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        hMin:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+        y = y - 22
+
+        for i, metric in ipairs(metrics) do
+            local mKey = metric.key
+            local col = (i - 1) % 2
+            local rowIdx = math.floor((i - 1) / 2)
+            local rb = Track(CreateRadio(
+                page,
+                220,
+                pal,
+                function() return ResolveMetricMenuLabel(metric) end,
+                function() return ns.DB:GetMinimizedMetric(mod.id) == mKey end,
+                function() ns.DB:SetMinimizedMetric(mod.id, mKey) end
+            ))
+            rb:SetPoint("TOPLEFT", page, "TOPLEFT", col * 230, y - (rowIdx * 19))
+        end
+
+        y = y - (numRows * 19) - 10
+        page:SetHeight(math.max(360, math.abs(y) + 34))
+        return y
+    end
+
+    -- =========================================================================
+    -- TAB 2: EXPERIENCE (XP)
+    -- =========================================================================
+    do
+        local page = instance.pages.xp
+        local mod = ns:GetModule("xp")
+        local pal = Theme.PALETTES.xp
+        if mod then
+            local y = 0
+            local cbEnable = Track(CreateCheckbox(
+                page,
+                150,
+                pal,
+                function() return ns.L["MENU_ENABLE_MODULE"] end,
+                function() return ns.DB:IsModuleEnabled("xp") end,
+                function() ns.DB:ToggleModule("xp") end
+            ))
+            cbEnable:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbMin = Track(CreateCheckbox(
+                page,
+                150,
+                pal,
+                function() return ns.L["MENU_MINIMIZE_MODULE"] end,
+                function() return ns.DB:IsModuleMinimized("xp") end,
+                function() ns.DB:ToggleModuleMinimized("xp") end
+            ))
+            cbMin:SetPoint("TOPLEFT", page, "TOPLEFT", 160, y)
+            y = y - 22
+
+            local cbTooltip = Track(CreateCheckbox(
+                page,
+                320,
+                pal,
+                function() return ns.L["XP_MENU_MOB_TOOLTIP"] end,
+                function() return ns.DB:GetModuleDB("xp").showMobTooltip ~= false end,
+                function()
+                    local db = ns.DB:GetModuleDB("xp")
+                    db.showMobTooltip = (db.showMobTooltip == false)
+                end
+            ))
+            cbTooltip:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            y = y - 26
+
+            y = BuildModuleIndicatorsBlock(page, mod, pal, y)
+
+            local btnReset = Track(CreateActionButton(page, 155, 22, pal, function() return ns.L["XP_MENU_RESET_SESSION"] end, function()
+                mod:ResetSession(false)
+            end))
+            btnReset:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local btnHist = Track(CreateActionButton(page, 155, 22, pal, function() return ns.L["XP_MENU_VIEW_HISTORY"] end, function()
+                mod:PrintHistory()
+            end))
+            btnHist:SetPoint("LEFT", btnReset, "RIGHT", 8, 0)
+            y = y - 34
+
+            -- Experience Bar Section (Mode A: Blizzard Overlay, Mode B: Custom Bar, Original)
+            local hBar = Track(CreateSectionHeader(page, pal, function() return ns.L["XPBAR_OPT_SECTION"] end))
+            hBar:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            hBar:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+            y = y - 24
+
+            local barModes = {
+                { mode = "overlay", key = "XPBAR_OPT_MODE_OVERLAY" },
+                { mode = "custom", key = "XPBAR_OPT_MODE_CUSTOM" },
+                { mode = "blizzard", key = "XPBAR_OPT_MODE_BLIZZARD" },
+            }
+            for i, opt in ipairs(barModes) do
+                local m = opt.mode
+                local rb = Track(CreateRadio(
+                    page,
+                    152,
+                    pal,
+                    function() return ns.L[opt.key] end,
+                    function() return ns.DB:GetXPBarMode() == m end,
+                    function() ns.DB:SetXPBarMode(m) end
+                ))
+                rb:SetPoint("TOPLEFT", page, "TOPLEFT", (i - 1) * 156, y)
+            end
+            y = y - 26
+
+            local cbInc = Track(CreateCheckbox(
+                page,
+                225,
+                pal,
+                function() return ns.L["XPBAR_OPT_SHOW_INCOMPLETE"] end,
+                function() return ns.DB:GetXPBarConfig().showIncomplete == true end,
+                function()
+                    local c = ns.DB:GetXPBarConfig()
+                    c.showIncomplete = not c.showIncomplete
+                    if ns.XPBar then ns.XPBar:Refresh() end
+                end
+            ))
+            cbInc:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbHideBlizz = Track(CreateCheckbox(
+                page,
+                225,
+                pal,
+                function() return ns.L["XPBAR_OPT_HIDE_BLIZZARD"] end,
+                function() return ns.DB:GetXPBarConfig().hideBlizzardInCustom == true end,
+                function()
+                    local c = ns.DB:GetXPBarConfig()
+                    c.hideBlizzardInCustom = not c.hideBlizzardInCustom
+                    if ns.XPBar then ns.XPBar:ApplyMode() end
+                end
+            ))
+            cbHideBlizz:SetPoint("TOPLEFT", page, "TOPLEFT", 230, y)
+            y = y - 24
+
+            local cbBarLock = Track(CreateCheckbox(
+                page,
+                225,
+                pal,
+                function() return ns.L["XPBAR_OPT_LOCK_CUSTOM"] end,
+                function() return ns.DB:GetXPBarConfig().locked == true end,
+                function()
+                    local c = ns.DB:GetXPBarConfig()
+                    c.locked = not c.locked
+                end
+            ))
+            cbBarLock:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local btnSnap = Track(CreateActionButton(page, 185, 22, pal, function() return ns.L["XPBAR_OPT_SNAP_BLIZZARD"] end, function()
+                if ns.XPBar then
+                    ns.XPBar:SnapCustomToBlizzard()
+                end
+            end))
+            btnSnap:SetPoint("TOPLEFT", page, "TOPLEFT", 230, y)
+            y = y - 28
+
+            -- Custom Bar Width control
+            local barWLabel = page:CreateFontString(nil, "OVERLAY")
+            Theme:ApplyFont(barWLabel, 0.90, 0.90, 0.90, 12)
+            barWLabel:SetPoint("TOPLEFT", page, "TOPLEFT", 2, y - 4)
+            Track({
+                Refresh = function()
+                    barWLabel:SetText(string.format(ns.L["XPBAR_OPT_WIDTH_FMT"], ns.DB:GetXPBarConfig().width or 560))
+                end,
+            })
+
+            local btnBarWMinus = Track(CreateActionButton(page, 42, 22, pal, "-40", function()
+                local c = ns.DB:GetXPBarConfig()
+                c.width = math.max(220, (c.width or 560) - 40)
+                if ns.XPBar then ns.XPBar:Refresh() end
+            end))
+            btnBarWMinus:SetPoint("TOPLEFT", page, "TOPLEFT", 165, y)
+
+            local btnBarWPlus = Track(CreateActionButton(page, 42, 22, pal, "+40", function()
+                local c = ns.DB:GetXPBarConfig()
+                c.width = math.min(1200, (c.width or 560) + 40)
+                if ns.XPBar then ns.XPBar:Refresh() end
+            end))
+            btnBarWPlus:SetPoint("LEFT", btnBarWMinus, "RIGHT", 6, 0)
+
+            local btnBarWReset = Track(CreateActionButton(page, 110, 22, pal, function() return ns.L["OPTIONS_RESET_WIDTH"] end, function()
+                local c = ns.DB:GetXPBarConfig()
+                c.width = 560
+                if ns.XPBar then ns.XPBar:Refresh() end
+            end))
+            btnBarWReset:SetPoint("LEFT", btnBarWPlus, "RIGHT", 8, 0)
+            y = y - 30
+
+            page:SetHeight(math.max(360, math.abs(y) + 32))
+        end
+    end
+
+    -- =========================================================================
+    -- TAB 3: GOLD
+    -- =========================================================================
+    do
+        local page = instance.pages.gold
+        local mod = ns:GetModule("gold")
+        local pal = Theme.PALETTES.gold
+        if mod then
+            local y = 0
+            local cbEnable = Track(CreateCheckbox(
+                page,
+                145,
+                pal,
+                function() return ns.L["MENU_ENABLE_MODULE"] end,
+                function() return ns.DB:IsModuleEnabled("gold") end,
+                function() ns.DB:ToggleModule("gold") end
+            ))
+            cbEnable:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbMin = Track(CreateCheckbox(
+                page,
+                145,
+                pal,
+                function() return ns.L["MENU_MINIMIZE_MODULE"] end,
+                function() return ns.DB:IsModuleMinimized("gold") end,
+                function() ns.DB:ToggleModuleMinimized("gold") end
+            ))
+            cbMin:SetPoint("TOPLEFT", page, "TOPLEFT", 155, y)
+
+            local btnResetGold = Track(CreateActionButton(page, 150, 20, pal, function() return ns.L["GOLD_MENU_RESET_SESSION"] end, function()
+                mod:ResetSession(false)
+            end))
+            btnResetGold:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+            y = y - 24
+
+            -- Price Source, Chat Loot Price & Goal row (compact buttons that open gold-themed selector menus)
+            local btnPrice = Track(CreateActionButton(page, 148, 22, pal, function()
+                return ns.L["GOLD_MENU_PRICE_SOURCE_SHORT"] .. ": " .. ns.Price:GetActiveSourceShortName(mod:GetPriceSource())
+            end, function(btn)
+                local sourceDefs = {
+                    { key = "auto", label = ns.L["GOLD_PRICE_AUTO"] },
+                    { key = "vendor", label = ns.L["GOLD_PRICE_VENDOR"] },
+                    { key = "tsm", label = ns.L["GOLD_PRICE_TSM"] },
+                    { key = "auctionator", label = ns.L["GOLD_PRICE_AUCTIONATOR"] },
+                    { key = "auctioneer", label = ns.L["GOLD_PRICE_AUCTIONEER"] },
+                }
+                local items = {}
+                for _, def in ipairs(sourceDefs) do
+                    local srcKey = def.key
+                    local text = def.label
+                    if srcKey ~= "auto" and srcKey ~= "vendor" and not ns.Price:IsAddonAvailable(srcKey) then
+                        text = text .. ns.L["GOLD_PRICE_NOT_LOADED"]
+                    end
+                    table.insert(items, {
+                        type = "radio",
+                        text = text,
+                        isChecked = function() return mod:GetPriceSource() == srcKey end,
+                        func = function()
+                            mod:SetPriceSource(srcKey)
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnPrice:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local btnChatLoot = Track(CreateActionButton(page, 154, 22, pal, function()
+                local mode = mod:GetChatLootPriceMode()
+                local shortVal = (mode == "vendor" and ns.L["GOLD_CHAT_LOOT_SHORT_VENDOR"])
+                    or (mode == "off" and ns.L["GOLD_CHAT_LOOT_SHORT_OFF"])
+                    or ns.L["GOLD_CHAT_LOOT_SHORT_AH"]
+                return ns.L["GOLD_CHAT_LOOT_SHORT_LABEL"] .. ": " .. shortVal
+            end, function(btn)
+                local modeDefs = {
+                    { key = "ah", label = ns.L["GOLD_CHAT_LOOT_AH"] },
+                    { key = "vendor", label = ns.L["GOLD_CHAT_LOOT_VENDOR"] },
+                    { key = "off", label = ns.L["GOLD_CHAT_LOOT_OFF"] },
+                }
+                local items = {}
+                for _, def in ipairs(modeDefs) do
+                    local mKey = def.key
+                    table.insert(items, {
+                        type = "radio",
+                        text = def.label,
+                        isChecked = function() return mod:GetChatLootPriceMode() == mKey end,
+                        func = function()
+                            mod:SetChatLootPriceMode(mKey)
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnChatLoot:SetPoint("LEFT", btnPrice, "RIGHT", 6, 0)
+
+            local btnGoal = Track(CreateActionButton(page, 144, 22, pal, function()
+                local goal = mod:GetGoalCopper()
+                local goalStr = (goal > 0) and Format.Money(goal) or ns.L["GOLD_GOAL_NOT_SET"]
+                return ns.L["GOLD_MENU_GOAL"] .. ": " .. goalStr
+            end, function(btn)
+                local items = {
+                    {
+                        type = "button",
+                        text = ns.L["GOLD_MENU_SET_CUSTOM_GOAL"],
+                        func = function() mod:OpenGoalPrompt() end,
+                    },
+                    { type = "divider" },
+                }
+                for _, goldAmt in ipairs({ 100, 500, 1000, 5000, 10000 }) do
+                    local presetCopper = goldAmt * 10000
+                    table.insert(items, {
+                        type = "radio",
+                        text = Format.Money(presetCopper),
+                        isChecked = function() return mod:GetGoalCopper() == presetCopper end,
+                        func = function()
+                            mod:SetGoalGold(goldAmt, true)
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                table.insert(items, { type = "divider" })
+                table.insert(items, {
+                    type = "button",
+                    text = ns.L["GOLD_MENU_CLEAR_GOAL"],
+                    func = function()
+                        mod:SetGoalGold(0, true)
+                        OptionsWindow:Refresh()
+                    end,
+                })
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnGoal:SetPoint("LEFT", btnChatLoot, "RIGHT", 6, 0)
+            y = y - 28
+
+            BuildModuleIndicatorsBlock(page, mod, pal, y)
+        end
+    end
+
+    function instance:Refresh()
+        for _, w in ipairs(self.refreshables) do
+            if type(w.Refresh) == "function" then
+                w:Refresh()
+            end
+        end
+        SelectTab(self.activeTab)
+    end
+
+    table.insert(OptionsWindow.instances, instance)
+    SelectTab("general")
+    instance:Refresh()
+    return instance
+end
+
+local function CreateStandaloneWindow()
+    local frame = CreateFrame("Frame", "BananaFarmOptionsFrame", UIParent)
+    frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:SetClampedToScreen(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:Hide()
+    Theme:ApplyCardStyle(frame, 0.92, 0.40, Theme.COLORS.HEADER_BLUE, { 0.04, 0.055, 0.07 })
+
+    local blueText = Theme.COLORS.HEADER_BLUE_TEXT
+    local title = frame:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(title, blueText[1], blueText[2], blueText[3], 14)
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -10)
+    title:SetJustifyH("LEFT")
+    frame._titleText = title
+
+    local closeBtn = CreateActionButton(frame, 22, 20, Theme.PALETTES.blue, "X", function()
+        frame:Hide()
+    end)
+    closeBtn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -7)
+    closeBtn:Refresh()
+
+    frame:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+    end)
+    frame:SetScript("OnShow", function()
+        OptionsWindow:Refresh()
+    end)
+
+    BuildTabbedOptionsUI(frame, false)
+
+    if type(UISpecialFrames) == "table" then
+        table.insert(UISpecialFrames, "BananaFarmOptionsFrame")
+    end
+
+    return frame
+end
+
+local function RegisterBlizzardAddOnPanel()
+    local panel = CreateFrame("Frame", "BananaFarmBlizzardOptionsPanel", UIParent)
+    panel.name = "Banana Farm"
+
+    local blueText = Theme.COLORS.HEADER_BLUE_TEXT
+    local title = panel:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(title, blueText[1], blueText[2], blueText[3], 16)
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -12)
+    title:SetJustifyH("LEFT")
+    panel._titleText = title
+
+    local subtitle = panel:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(subtitle, 0.78, 0.78, 0.78, 12)
+    subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    subtitle:SetJustifyH("LEFT")
+    panel._subtitleText = subtitle
+
+    BuildTabbedOptionsUI(panel, true)
+
+    panel:SetScript("OnShow", function()
+        OptionsWindow:Refresh()
+    end)
+
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+        if category then
+            Settings.RegisterAddOnCategory(category)
+            OptionsWindow.blizzardCategory = category
+        end
+    elseif InterfaceOptions_AddCategory then
+        InterfaceOptions_AddCategory(panel)
+    end
+
+    return panel
+end
+
+function OptionsWindow:Init()
+    if self.standaloneFrame then
+        return
+    end
+    self.standaloneFrame = CreateStandaloneWindow()
+    self.blizzardPanel = RegisterBlizzardAddOnPanel()
+    self:RefreshLabels()
+    self:Refresh()
+end
+
+function OptionsWindow:RefreshLabels()
+    if self.standaloneFrame and self.standaloneFrame._titleText then
+        self.standaloneFrame._titleText:SetText(ns.L["ADDON_NAME"] .. " — " .. ns.L["OPTIONS_TITLE"])
+    end
+    if self.blizzardPanel then
+        if self.blizzardPanel._titleText then
+            self.blizzardPanel._titleText:SetText(ns.L["ADDON_NAME"])
+        end
+        if self.blizzardPanel._subtitleText then
+            self.blizzardPanel._subtitleText:SetText(ns.L["OPTIONS_SUBTITLE"])
+        end
+    end
+    self:Refresh()
+end
+
+function OptionsWindow:Refresh()
+    for _, inst in ipairs(self.instances) do
+        inst:Refresh()
+    end
+end
+
+function OptionsWindow:Open()
+    if not self.standaloneFrame then
+        self:Init()
+    end
+    if self.standaloneFrame then
+        self.standaloneFrame:Show()
+        self:Refresh()
+    end
+end
+
+function OptionsWindow:Close()
+    if self.standaloneFrame then
+        self.standaloneFrame:Hide()
+    end
+end
+
+function OptionsWindow:Toggle()
+    if not self.standaloneFrame then
+        self:Init()
+    end
+    if self.standaloneFrame then
+        if self.standaloneFrame:IsShown() then
+            self.standaloneFrame:Hide()
+        else
+            self.standaloneFrame:Show()
+            self:Refresh()
+        end
+    end
+end
