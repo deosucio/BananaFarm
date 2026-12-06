@@ -731,15 +731,6 @@ function XPModule:ShowLevelUpSummary(newLevel, completedLevel, timePlayed, total
     local qStr = Format.Number(qCount)
     local kStr = Format.Number(kCount)
 
-    ns:Print(string.format(
-        L["XP_CHAT_LEVELUP_FMT"],
-        playerName,
-        newLevel,
-        durStr,
-        qStr,
-        kStr
-    ))
-
     if saveToHistory then
         local sendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
         if type(sendChat) == "function" then
@@ -750,7 +741,7 @@ function XPModule:ShowLevelUpSummary(newLevel, completedLevel, timePlayed, total
                 durStr,
                 qStr,
                 kStr
-            )
+            ):gsub("|", "-")
 
             if type(IsInGuild) == "function" and IsInGuild() then
                 pcall(sendChat, announceMsg, "GUILD")

@@ -165,7 +165,7 @@ ns:RegisterLocale("enUS", {
     XP_TOAST_TOTAL_XP = "Total Level XP:",
     XP_TOAST_XP_PER_HOUR = "XP / Hour (Level):",
     XP_CHAT_LEVELUP_FMT = "%s reached level %d in |cff26f226%s|r | Quests completed: |cff8cf273%s|r, Enemies killed: |cffffd647%s|r.",
-    XP_CHAT_LEVELUP_ANNOUNCE_FMT = "[Banana Farm] %s reached level %d in %s | Quests completed: %s, Enemies killed: %s",
+    XP_CHAT_LEVELUP_ANNOUNCE_FMT = "[Banana Farm] %s reached level %d in %s - Quests completed: %s, Enemies killed: %s",
     XP_CHAT_HISTORY_EMPTY = "No levels recorded in history yet.",
     XP_CHAT_HISTORY_HEADER = "Level history:",
     XP_CHAT_HISTORY_ROW_FMT = "  Level %d -> %d: |cff26f226%s|r (%s XP | |cffffe64d%s XP/hr|r)",

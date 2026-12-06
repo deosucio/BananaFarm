@@ -165,7 +165,7 @@ ns:RegisterLocale("esES", {
     XP_TOAST_TOTAL_XP = "XP total nivel:",
     XP_TOAST_XP_PER_HOUR = "XP / hora (nivel):",
     XP_CHAT_LEVELUP_FMT = "%s ha subido a nivel %d en |cff26f226%s|r | Quests completadas: |cff8cf273%s|r, Enemigos eliminados: |cffffd647%s|r.",
-    XP_CHAT_LEVELUP_ANNOUNCE_FMT = "[Banana Farm] %s ha subido a nivel %d en %s | Quests completadas: %s, Enemigos eliminados: %s",
+    XP_CHAT_LEVELUP_ANNOUNCE_FMT = "[Banana Farm] %s ha subido a nivel %d en %s - Quests completadas: %s, Enemigos eliminados: %s",
     XP_CHAT_HISTORY_EMPTY = "Aún no hay niveles registrados en el historial.",
     XP_CHAT_HISTORY_HEADER = "Historial de niveles:",
     XP_CHAT_HISTORY_ROW_FMT = "  Nivel %d -> %d: |cff26f226%s|r (%s XP | |cffffe64d%s XP/h|r)",
