@@ -1,5 +1,14 @@
 =======
 
+v1.1.0 — Custom XP & Reputation Bars, Lossless Migration & Level-Up Fixes
++ Custom XP & Reputation Bars: Replaced the Blizzard XP and Reputation bars with dedicated BananaFarm bars (enabled by default, with auto-width matching, lock/reset positioning, Quest XP overlays, and detailed reputation standing tooltips — or switch back to Original Blizzard Bars in Options).
++ Lossless XPTrackerForever Migration: Automatically merges historical Daily Progress, PvP logs, Level Summaries, Farming Sessions, and per-character data from XPTrackerForever without overwriting existing BananaFarm records.
+- Level-Up Chat Announce Fix: Replaced pipe separators with dashes and removed duplicate local chat prints so guild/party level-up announcements display cleanly without formatting issues.
+- Menu Hover Fix: Fixed hover state behavior on UI menu controls.
+
+
+=======
+
 v1.0.0 — Initial Release of Banana Farm
 + Complete Modular Tracker: Real-time XP, leveling rates, Gold & Loot tracking, Daily Progress charts, Daily Summary, Level Summary, and Farming Sessions with Farm Detail & Loot HUD.
 + Multi-Flavor Compatibility: Supports WoW Classic Era, Classic Progression / TBC / MoP, and Retail (Midnight 12.x).

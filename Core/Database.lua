@@ -21,14 +21,214 @@ local function DeepCopy(value, seen)
     return copy
 end
 
-local function MigrateLegacySavedVariables()
-    -- One-time automatic migration from XPTrackerForever SavedVariables if BananaFarmDB is fresh
-    if type(BananaFarmDB) ~= "table" and type(XPTrackerForeverDB) == "table" then
-        BananaFarmDB = DeepCopy(XPTrackerForeverDB)
+local function MergeLegacyDailyProgress(dstDB, srcDB)
+    if type(srcDB.dailyProgress) ~= "table" then
+        return
+    end
+    dstDB.dailyProgress = dstDB.dailyProgress or {}
+    local dstDP = dstDB.dailyProgress
+    local srcDP = srcDB.dailyProgress
+
+    if dstDP.metric == nil and srcDP.metric ~= nil then
+        dstDP.metric = srcDP.metric
+    end
+    if dstDP.selectedChar == nil and srcDP.selectedChar ~= nil then
+        dstDP.selectedChar = srcDP.selectedChar
+    end
+    if dstDP.range == nil and srcDP.range ~= nil then
+        dstDP.range = srcDP.range
     end
 
-    if type(BananaFarmCharDB) ~= "table" and type(XPTrackerForeverCharDB) == "table" then
-        BananaFarmCharDB = DeepCopy(XPTrackerForeverCharDB)
+    if type(srcDP.characters) ~= "table" then
+        return
+    end
+    dstDP.characters = dstDP.characters or {}
+
+    for charKey, srcChar in pairs(srcDP.characters) do
+        if type(srcChar) == "table" then
+            if type(dstDP.characters[charKey]) ~= "table" then
+                dstDP.characters[charKey] = DeepCopy(srcChar)
+            else
+                local dstChar = dstDP.characters[charKey]
+                for k, v in pairs(srcChar) do
+                    if k ~= "days" and k ~= "pvpLog" and dstChar[k] == nil then
+                        dstChar[k] = DeepCopy(v)
+                    end
+                end
+
+                -- Merge daily records (fill missing dates; if same date exists, keep the richer/newer snapshot)
+                if type(srcChar.days) == "table" then
+                    dstChar.days = dstChar.days or {}
+                    for dateKey, srcDay in pairs(srcChar.days) do
+                        if type(srcDay) == "table" then
+                            local dstDay = dstChar.days[dateKey]
+                            if type(dstDay) ~= "table" then
+                                dstChar.days[dateKey] = DeepCopy(srcDay)
+                            else
+                                local srcScore = (srcDay.xpGained or 0) + (srcDay.totalGoldEarned or 0) + (srcDay.kills or 0)
+                                local dstScore = (dstDay.xpGained or 0) + (dstDay.totalGoldEarned or 0) + (dstDay.kills or 0)
+                                if srcScore > dstScore and (srcDay.updatedAt or 0) >= (dstDay.updatedAt or 0) then
+                                    dstChar.days[dateKey] = DeepCopy(srcDay)
+                                end
+                            end
+                        end
+                    end
+                end
+
+                -- Merge PvP log entries without duplicates
+                if type(srcChar.pvpLog) == "table" and #srcChar.pvpLog > 0 then
+                    dstChar.pvpLog = dstChar.pvpLog or {}
+                    local seen = {}
+                    for _, entry in ipairs(dstChar.pvpLog) do
+                        if type(entry) == "table" then
+                            local sig = tostring(entry.timestamp or 0) .. "|" .. tostring(entry.enemyName or "") .. "|" .. tostring(entry.type or "")
+                            seen[sig] = true
+                        end
+                    end
+                    local added = false
+                    for _, entry in ipairs(srcChar.pvpLog) do
+                        if type(entry) == "table" then
+                            local sig = tostring(entry.timestamp or 0) .. "|" .. tostring(entry.enemyName or "") .. "|" .. tostring(entry.type or "")
+                            if not seen[sig] then
+                                seen[sig] = true
+                                table.insert(dstChar.pvpLog, DeepCopy(entry))
+                                added = true
+                            end
+                        end
+                    end
+                    if added then
+                        table.sort(dstChar.pvpLog, function(a, b)
+                            return (a.timestamp or 0) < (b.timestamp or 0)
+                        end)
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function MergeLegacyLevelSummaries(dstDB, srcDB)
+    if type(srcDB.levelSummaries) ~= "table" then
+        return
+    end
+    dstDB.levelSummaries = dstDB.levelSummaries or {}
+
+    for charKey, srcSum in pairs(srcDB.levelSummaries) do
+        if type(srcSum) == "table" then
+            if type(dstDB.levelSummaries[charKey]) ~= "table" then
+                dstDB.levelSummaries[charKey] = DeepCopy(srcSum)
+            elseif type(srcSum.history) == "table" then
+                local dstSum = dstDB.levelSummaries[charKey]
+                dstSum.history = dstSum.history or {}
+                local seen = {}
+                for _, item in ipairs(dstSum.history) do
+                    if type(item) == "table" then
+                        local sig = tostring(item.completedLevel or 0) .. "|" .. tostring(item.completedAt or 0)
+                        seen[sig] = true
+                    end
+                end
+                local added = false
+                for _, item in ipairs(srcSum.history) do
+                    if type(item) == "table" then
+                        local sig = tostring(item.completedLevel or 0) .. "|" .. tostring(item.completedAt or 0)
+                        if not seen[sig] then
+                            seen[sig] = true
+                            table.insert(dstSum.history, DeepCopy(item))
+                            added = true
+                        end
+                    end
+                end
+                if added then
+                    table.sort(dstSum.history, function(a, b)
+                        return (a.completedAt or 0) < (b.completedAt or 0)
+                    end)
+                end
+            end
+        end
+    end
+end
+
+local function MergeLegacyFarmSessions(dstDB, srcDB)
+    if type(srcDB.farmSessions) ~= "table" then
+        return
+    end
+    dstDB.farmSessions = dstDB.farmSessions or {}
+    local dstFS = dstDB.farmSessions
+    local srcFS = srcDB.farmSessions
+
+    if type(srcFS.runs) == "table" and #srcFS.runs > 0 then
+        dstFS.runs = dstFS.runs or {}
+        local seenSig = {}
+        local usedIds = {}
+        local maxId = 0
+        for _, run in ipairs(dstFS.runs) do
+            if type(run) == "table" then
+                local sig = tostring(run.createdAt or 0) .. "|" .. tostring(run.name or "") .. "|" .. tostring(run.charKey or "")
+                seenSig[sig] = true
+                if type(run.id) == "number" then
+                    usedIds[run.id] = true
+                    if run.id > maxId then
+                        maxId = run.id
+                    end
+                end
+            end
+        end
+
+        for _, run in ipairs(srcFS.runs) do
+            if type(run) == "table" then
+                local sig = tostring(run.createdAt or 0) .. "|" .. tostring(run.name or "") .. "|" .. tostring(run.charKey or "")
+                if not seenSig[sig] then
+                    seenSig[sig] = true
+                    local copy = DeepCopy(run)
+                    if type(copy.id) ~= "number" or usedIds[copy.id] then
+                        maxId = maxId + 1
+                        copy.id = maxId
+                    elseif copy.id > maxId then
+                        maxId = copy.id
+                    end
+                    usedIds[copy.id] = true
+                    table.insert(dstFS.runs, copy)
+                end
+            end
+        end
+
+        local nextId = math.max(tonumber(dstFS.nextId) or 1, tonumber(srcFS.nextId) or 1, maxId + 1)
+        dstFS.nextId = nextId
+    end
+end
+
+local function MigrateLegacySavedVariables()
+    -- Automatic migration / lossless merge from XPTrackerForever SavedVariables
+    if type(XPTrackerForeverDB) == "table" then
+        if type(BananaFarmDB) ~= "table" then
+            BananaFarmDB = DeepCopy(XPTrackerForeverDB)
+            BananaFarmDB.legacyMergedXPTrackerForever = true
+        elseif not BananaFarmDB.legacyMergedXPTrackerForever then
+            MergeLegacyDailyProgress(BananaFarmDB, XPTrackerForeverDB)
+            MergeLegacyLevelSummaries(BananaFarmDB, XPTrackerForeverDB)
+            MergeLegacyFarmSessions(BananaFarmDB, XPTrackerForeverDB)
+            BananaFarmDB.legacyMergedXPTrackerForever = true
+        end
+    end
+
+    if type(XPTrackerForeverCharDB) == "table" then
+        if type(BananaFarmCharDB) ~= "table" then
+            BananaFarmCharDB = DeepCopy(XPTrackerForeverCharDB)
+            BananaFarmCharDB.legacyMergedXPTrackerForever = true
+        elseif not BananaFarmCharDB.legacyMergedXPTrackerForever then
+            for k, v in pairs(XPTrackerForeverCharDB) do
+                if BananaFarmCharDB[k] == nil then
+                    BananaFarmCharDB[k] = DeepCopy(v)
+                elseif type(v) == "table" and type(BananaFarmCharDB[k]) == "table" then
+                    for subK, subV in pairs(v) do
+                        if BananaFarmCharDB[k][subK] == nil then
+                            BananaFarmCharDB[k][subK] = DeepCopy(subV)
+                        end
+                    end
+                end
+            end
+            BananaFarmCharDB.legacyMergedXPTrackerForever = true
+        end
     end
 end
 
