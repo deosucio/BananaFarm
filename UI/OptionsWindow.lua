@@ -666,7 +666,6 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             y = y - 24
 
             local barModes = {
-                { mode = "overlay", key = "XPBAR_OPT_MODE_OVERLAY" },
                 { mode = "custom", key = "XPBAR_OPT_MODE_CUSTOM" },
                 { mode = "blizzard", key = "XPBAR_OPT_MODE_BLIZZARD" },
             }
@@ -674,13 +673,13 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 local m = opt.mode
                 local rb = Track(CreateRadio(
                     page,
-                    152,
+                    220,
                     pal,
                     function() return ns.L[opt.key] end,
                     function() return ns.DB:GetXPBarMode() == m end,
                     function() ns.DB:SetXPBarMode(m) end
                 ))
-                rb:SetPoint("TOPLEFT", page, "TOPLEFT", (i - 1) * 156, y)
+                rb:SetPoint("TOPLEFT", page, "TOPLEFT", (i - 1) * 230, y)
             end
             y = y - 26
 
@@ -698,21 +697,6 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             ))
             cbInc:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
 
-            local cbHideBlizz = Track(CreateCheckbox(
-                page,
-                225,
-                pal,
-                function() return ns.L["XPBAR_OPT_HIDE_BLIZZARD"] end,
-                function() return ns.DB:GetXPBarConfig().hideBlizzardInCustom == true end,
-                function()
-                    local c = ns.DB:GetXPBarConfig()
-                    c.hideBlizzardInCustom = not c.hideBlizzardInCustom
-                    if ns.XPBar then ns.XPBar:ApplyMode() end
-                end
-            ))
-            cbHideBlizz:SetPoint("TOPLEFT", page, "TOPLEFT", 230, y)
-            y = y - 24
-
             local cbBarLock = Track(CreateCheckbox(
                 page,
                 225,
@@ -724,15 +708,8 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                     c.locked = not c.locked
                 end
             ))
-            cbBarLock:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
-
-            local btnSnap = Track(CreateActionButton(page, 185, 22, pal, function() return ns.L["XPBAR_OPT_SNAP_BLIZZARD"] end, function()
-                if ns.XPBar then
-                    ns.XPBar:SnapCustomToBlizzard()
-                end
-            end))
-            btnSnap:SetPoint("TOPLEFT", page, "TOPLEFT", 230, y)
-            y = y - 28
+            cbBarLock:SetPoint("TOPLEFT", page, "TOPLEFT", 230, y)
+            y = y - 26
 
             -- Custom Bar Width control
             local barWLabel = page:CreateFontString(nil, "OVERLAY")
@@ -740,30 +717,38 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             barWLabel:SetPoint("TOPLEFT", page, "TOPLEFT", 2, y - 4)
             Track({
                 Refresh = function()
-                    barWLabel:SetText(string.format(ns.L["XPBAR_OPT_WIDTH_FMT"], ns.DB:GetXPBarConfig().width or 560))
+                    local c = ns.DB:GetXPBarConfig()
+                    local effW = (ns.XPBar and ns.XPBar.GetEffectiveWidth and ns.XPBar:GetEffectiveWidth()) or c.width or 560
+                    if c.width == nil then
+                        barWLabel:SetText(string.format(ns.L["XPBAR_OPT_WIDTH_AUTO_FMT"], effW))
+                    else
+                        barWLabel:SetText(string.format(ns.L["XPBAR_OPT_WIDTH_FMT"], c.width))
+                    end
                 end,
             })
 
             local btnBarWMinus = Track(CreateActionButton(page, 42, 22, pal, "-40", function()
                 local c = ns.DB:GetXPBarConfig()
-                c.width = math.max(220, (c.width or 560) - 40)
+                local curW = c.width or (ns.XPBar and ns.XPBar:GetEffectiveWidth()) or 560
+                c.width = math.max(220, curW - 40)
                 if ns.XPBar then ns.XPBar:Refresh() end
             end))
-            btnBarWMinus:SetPoint("TOPLEFT", page, "TOPLEFT", 165, y)
+            btnBarWMinus:SetPoint("TOPLEFT", page, "TOPLEFT", 185, y)
 
             local btnBarWPlus = Track(CreateActionButton(page, 42, 22, pal, "+40", function()
                 local c = ns.DB:GetXPBarConfig()
-                c.width = math.min(1200, (c.width or 560) + 40)
+                local curW = c.width or (ns.XPBar and ns.XPBar:GetEffectiveWidth()) or 560
+                c.width = math.min(2000, curW + 40)
                 if ns.XPBar then ns.XPBar:Refresh() end
             end))
             btnBarWPlus:SetPoint("LEFT", btnBarWMinus, "RIGHT", 6, 0)
 
-            local btnBarWReset = Track(CreateActionButton(page, 110, 22, pal, function() return ns.L["OPTIONS_RESET_WIDTH"] end, function()
-                local c = ns.DB:GetXPBarConfig()
-                c.width = 560
-                if ns.XPBar then ns.XPBar:Refresh() end
+            local btnSnap = Track(CreateActionButton(page, 175, 22, pal, function() return ns.L["XPBAR_OPT_SNAP_BLIZZARD"] end, function()
+                if ns.XPBar then
+                    ns.XPBar:SnapCustomToBlizzard()
+                end
             end))
-            btnBarWReset:SetPoint("LEFT", btnBarWPlus, "RIGHT", 8, 0)
+            btnSnap:SetPoint("LEFT", btnBarWPlus, "RIGHT", 8, 0)
             y = y - 30
 
             page:SetHeight(math.max(360, math.abs(y) + 32))

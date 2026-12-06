@@ -407,7 +407,7 @@ function DB:ResetProgressTableColumns(tableKey)
 end
 
 -- =============================================================================
--- Experience Bar Configuration (Mode A: overlay, Mode B: custom, or blizzard)
+-- Experience & Reputation Bars Configuration ("custom" default, or "blizzard")
 -- =============================================================================
 
 function DB:GetXPBarConfig()
@@ -416,23 +416,30 @@ function DB:GetXPBarConfig()
         BananaFarmDB.xpBar = {}
     end
     local cfg = BananaFarmDB.xpBar
-    if cfg.mode ~= "overlay" and cfg.mode ~= "custom" and cfg.mode ~= "blizzard" then
-        cfg.mode = "overlay"
+    -- One-time migration from v1 (which persisted default width=560 & mode="overlay")
+    if (cfg.schemaVersion or 1) < 2 then
+        cfg.schemaVersion = 2
+        cfg.mode = (cfg.mode == "blizzard") and "blizzard" or "custom"
+        cfg.width = nil
+        cfg.customPos = false
+    end
+    if cfg.mode ~= "custom" and cfg.mode ~= "blizzard" then
+        cfg.mode = "custom"
     end
     if cfg.showIncomplete == nil then
         cfg.showIncomplete = false
     end
-    if cfg.hideBlizzardInCustom == nil then
-        cfg.hideBlizzardInCustom = true
-    end
     if cfg.locked == nil then
         cfg.locked = false
     end
-    if type(cfg.width) ~= "number" or cfg.width < 220 or cfg.width > 1200 then
-        cfg.width = 560
+    if cfg.customPos == nil then
+        cfg.customPos = false
+    end
+    if cfg.width ~= nil and (type(cfg.width) ~= "number" or cfg.width < 220 or cfg.width > 2000) then
+        cfg.width = nil
     end
     if type(cfg.height) ~= "number" or cfg.height < 12 or cfg.height > 32 then
-        cfg.height = 18
+        cfg.height = 16
     end
     if cfg.point == nil then
         cfg.point = "BOTTOM"
@@ -448,7 +455,7 @@ function DB:GetXPBarMode()
 end
 
 function DB:SetXPBarMode(mode)
-    if mode ~= "overlay" and mode ~= "custom" and mode ~= "blizzard" then
+    if mode ~= "custom" and mode ~= "blizzard" then
         return
     end
     self:GetXPBarConfig().mode = mode
@@ -457,10 +464,13 @@ function DB:SetXPBarMode(mode)
     end
 end
 
-function DB:SaveXPBarPosition(point, relativePoint, xOfs, yOfs)
+function DB:SaveXPBarPosition(point, relativePoint, xOfs, yOfs, isCustom)
     local cfg = self:GetXPBarConfig()
     cfg.point = point or "BOTTOM"
     cfg.relativePoint = relativePoint or point or "BOTTOM"
     cfg.xOfs = xOfs or 0
     cfg.yOfs = yOfs or 58
+    if isCustom ~= nil then
+        cfg.customPos = isCustom
+    end
 end
