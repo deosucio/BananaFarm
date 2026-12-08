@@ -126,6 +126,8 @@ local function HandleSlashCommand(msg)
     end
 end
 
-SLASH_BANANAFARM1 = "/bfarm"
-SLASH_BANANAFARM2 = "/bananafarm"
-SlashCmdList["BANANAFARM"] = HandleSlashCommand
+if not ns.isDuplicateDisabled then
+    SLASH_BANANAFARM1 = "/bfarm"
+    SLASH_BANANAFARM2 = "/bananafarm"
+    SlashCmdList["BANANAFARM"] = HandleSlashCommand
+end

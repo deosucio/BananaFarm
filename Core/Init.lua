@@ -1,7 +1,36 @@
 local addonName, ns = ...
 
 ns.addonName = addonName
-ns.VERSION = "1.1.0"
+ns.VERSION = "1.1.1"
+
+local function IsAddonInstalledAndEnabled(name)
+    local playerName = type(UnitName) == "function" and UnitName("player") or nil
+    if C_AddOns and type(C_AddOns.GetAddOnEnableState) == "function" then
+        if type(C_AddOns.DoesAddOnExist) == "function" then
+            local okExist, exists = pcall(C_AddOns.DoesAddOnExist, name)
+            if not okExist or not exists then
+                return false
+            end
+        end
+        local ok, state = pcall(C_AddOns.GetAddOnEnableState, name, playerName)
+        return ok and type(state) == "number" and state > 0
+    end
+    if type(GetAddOnEnableState) == "function" then
+        if type(GetAddOnInfo) == "function" then
+            local okInfo, infoName = pcall(GetAddOnInfo, name)
+            if not okInfo or not infoName then
+                return false
+            end
+        end
+        local ok, state = pcall(GetAddOnEnableState, playerName, name)
+        return ok and type(state) == "number" and state > 0
+    end
+    return false
+end
+
+-- If both XPTrackerForever and BananaFarm are installed and enabled, yield to BananaFarm.
+ns.isDuplicateDisabled = (addonName == "XPTrackerForever")
+    and (IsAddonInstalledAndEnabled("BananaFarm") or IsAddonInstalledAndEnabled("BananaFarmDev"))
 
 ns.modules = {}
 ns.moduleOrder = {}
@@ -17,6 +46,9 @@ function ns:Print(msg)
 end
 
 function ns:RegisterEvent(event, handler)
+    if ns.isDuplicateDisabled then
+        return
+    end
     if not event or type(handler) ~= "function" then
         return
     end
@@ -157,9 +189,14 @@ eventFrame:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 ns:RegisterEvent("ADDON_LOADED", function(_, loadedName)
-    if loadedName ~= addonName or isInitialized then
+    if loadedName ~= addonName or isInitialized or ns.isDuplicateDisabled then
         return
     end
+    if _G.BANANAFARM_ACTIVE_ADDON and _G.BANANAFARM_ACTIVE_ADDON ~= addonName then
+        ns.isDuplicateDisabled = true
+        return
+    end
+    _G.BANANAFARM_ACTIVE_ADDON = addonName
 
     ns.DB:Init()
     ns:ApplyLocale(ns.DB:GetLocale())

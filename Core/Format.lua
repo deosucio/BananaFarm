@@ -58,11 +58,13 @@ function Format.LongTime(seconds)
     end
 end
 
+local MEDIA_BASE = "Interface\\AddOns\\" .. (ns.addonName or "BananaFarm") .. "\\Media\\"
+
 local COIN_ICONS = {
     custom = {
-        gold = "|TInterface\\AddOns\\BananaFarm\\Media\\CoinGold:12:12:1:0|t",
-        silver = "|TInterface\\AddOns\\BananaFarm\\Media\\CoinSilver:12:12:1:0|t",
-        copper = "|TInterface\\AddOns\\BananaFarm\\Media\\CoinCopper:12:12:1:0|t",
+        gold = "|T" .. MEDIA_BASE .. "CoinGold:12:12:1:0|t",
+        silver = "|T" .. MEDIA_BASE .. "CoinSilver:12:12:1:0|t",
+        copper = "|T" .. MEDIA_BASE .. "CoinCopper:12:12:1:0|t",
     },
     wow = {
         gold = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:1:0|t",

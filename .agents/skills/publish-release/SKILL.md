@@ -39,9 +39,9 @@ Update the version string in **both** files so they match `<version>` exactly:
 
 If WoW client interface versions changed, verify `## Interface:` in `BananaFarmDev.toc`.
 
-### 3. Build & Validate the CurseForge ZIP Package
+### 3. Build & Validate the CurseForge ZIP Packages
 
-Run the packaging helper script from the repository root:
+Run the packaging helper script from the repository root (builds **both** `BananaFarm` and `XPTrackerForever` packages by default; pass `--target BananaFarm` or `--target XPTrackerForever` to build only one):
 
 ```bash
 python3 .agents/skills/publish-release/scripts/package_release.py --version <version>
@@ -50,9 +50,11 @@ python3 .agents/skills/publish-release/scripts/package_release.py --version <ver
 What the script enforces:
 - Auto-detects the workspace `.toc` matching the folder name (`BananaFarmDev.toc`) and verifies both it and `Core/Init.lua` declare `<version>`.
 - Verifies every non-comment file listed in `BananaFarmDev.toc` exists on disk and warns about unreferenced `.lua` files.
-- Packages **only** runtime addon files (`BananaFarmDev.toc`, `Core/`, `Locales/`, `Media/`, `Modules/`, `UI/`) under the required top-level `BananaFarm/` folder, **renaming `BananaFarmDev.toc` to `BananaFarm/BananaFarm.toc`** inside the ZIP for CurseForge.
+- Packages **only** runtime addon files (`BananaFarmDev.toc`, `Core/`, `Locales/`, `Media/`, `Modules/`, `UI/`) into two ZIP archives:
+  - `_Release/Version/BananaFarm-<version>.zip` — rooted under `BananaFarm/`, renaming `BananaFarmDev.toc` to `BananaFarm/BananaFarm.toc`.
+  - `_Release/Version/XPTrackerForever-<version>.zip` — rooted under `XPTrackerForever/`, renaming `BananaFarmDev.toc` to `XPTrackerForever/XPTrackerForever.toc`, rewriting `## IconTexture:` to `Interface\AddOns\XPTrackerForever\Media\Icon`, removing self-reference from `## OptionalDeps:`, and preserving `## Title: Banana Farm` plus `BananaFarmDB`/`XPTrackerForeverDB` SavedVariables so existing `XPTrackerForever` users seamlessly keep their stats.
 - Excludes all non-runtime files (`.git/`, `.agents/`, `_Release/`, `dist/`, `README.md`, `Pendiente de Implementar.txt`, hidden/temp files).
-- Outputs `_Release/Version/BananaFarm-<version>.zip` and runs a ZIP integrity check (verifying `BananaFarm/BananaFarm.toc` is present and `BananaFarmDev.toc` is not).
+- Runs ZIP integrity checks on both archives.
 
 If the script reports any error or missing `.toc` file, stop and fix it before continuing.
 
@@ -69,29 +71,29 @@ If the script reports any error or missing `.toc` file, stop and fix it before c
 2. Update the cumulative release registry at `_Release/Release Notes.txt` by **prepending** the new version block at the top of the file (separated by `=======`), preserving all previous version entries intact.
 3. Check whether `_Release/Distribution details.txt` (Summary) still accurately reflects the addon; update only if a major capability changed.
 
-### 6. Upload the Release Automatically to CurseForge
+### 6. Upload the Releases Automatically to CurseForge
 
-Use the upload script in `_Release/Upload Curseforge/upload_curseforge.py` (reads `CURSEFORGE_API_TOKEN` and `CURSEFORGE_PROJECT_ID` from `.env` — never print or expose the token).
+Use the upload script in `_Release/Upload Curseforge/upload_curseforge.py` (reads `CURSEFORGE_API_TOKEN`, `CURSEFORGE_PROJECT_ID`, and `CURSEFORGE_PROJECT_ID_XPTRACKER` from `.env` — never print or expose the token). By default (`--target all`) it uploads to **both** CurseForge projects (`BananaFarm` and `XPTrackerForever`) using the same Banana Farm display name and changelog.
 
-1. **Run a dry-run first** to verify `.env` credentials, ZIP file, and extracted changelog:
+1. **Run a dry-run first** to verify `.env` credentials, both ZIP files, and extracted changelog:
    ```bash
    python3 "_Release/Upload Curseforge/upload_curseforge.py" --version <version> --dry-run
    ```
 2. **Confirm with the user** before executing the live upload (unless the user already explicitly requested immediate upload to CurseForge in the same prompt).
-3. **Execute the live upload:**
+3. **Execute the live upload (both projects):**
    ```bash
    python3 "_Release/Upload Curseforge/upload_curseforge.py" --version <version>
    ```
    - Automatically maps `## Interface:` values from `BananaFarmDev.toc` to CurseForge `gameVersions` IDs via `/api/game/versions`.
-   - Uploads `_Release/Version/BananaFarm-<version>.zip` along with the `v<version>` changelog from `_Release/Release Notes.txt`.
-   - Returns the published CurseForge File ID and URL.
-4. **Note on Project Description:** CurseForge's Upload API uploads the ZIP and changelog, not the main project Description page. Remind the user to paste `_Release/Descriptions/curseforge-description-<version>.md` into the CurseForge Description editor if it changed.
+   - Uploads `_Release/Version/BananaFarm-<version>.zip` to `CURSEFORGE_PROJECT_ID` and `_Release/Version/XPTrackerForever-<version>.zip` to `CURSEFORGE_PROJECT_ID_XPTRACKER`, both with the `v<version>` changelog from `_Release/Release Notes.txt` and display name `BananaFarm v<version>`.
+   - Returns the published CurseForge File ID and URL for each project.
+4. **Note on Project Description:** CurseForge's Upload API uploads the ZIP and changelog, not the main project Description page. Remind the user to paste `_Release/Descriptions/curseforge-description-<version>.md` into **both** CurseForge project Description editors (treating both pages as Banana Farm) if it changed.
 
 ### 7. Commit Release, Create Git Tag & Sync with GitHub
 
-After verifying all release artifacts and completing the CurseForge upload:
+After verifying all release artifacts and completing the CurseForge uploads:
 
-1. Stage all release and addon changes (`BananaFarmDev.toc`, `Core/Init.lua`, `_Release/Version/BananaFarm-<version>.zip`, `_Release/Descriptions/curseforge-description-<version>.md`, `_Release/Release Notes.txt`, and any related addon updates — **never** stage `.env` or any secret/credential files).
+1. Stage all release and addon changes (`BananaFarmDev.toc`, `Core/Init.lua`, `_Release/Version/BananaFarm-<version>.zip`, `_Release/Version/XPTrackerForever-<version>.zip`, `_Release/Descriptions/curseforge-description-<version>.md`, `_Release/Release Notes.txt`, and any related addon updates — **never** stage `.env` or any secret/credential files).
 2. Create the release commit:
    ```bash
    git commit -m "release: v<version>"
@@ -108,14 +110,14 @@ After verifying all release artifacts and completing the CurseForge upload:
 ### 8. Final Validation & Handoff
 
 Verify all artifacts exist and are consistent:
-- `_Release/Version/BananaFarm-<version>.zip` exists and passed integrity check.
+- `_Release/Version/BananaFarm-<version>.zip` and `_Release/Version/XPTrackerForever-<version>.zip` exist and passed integrity checks.
 - `_Release/Descriptions/curseforge-description-<version>.md` exists and has valid markdown & image links.
 - `_Release/Release Notes.txt` contains the new `v<version>` entry at the top.
 - `BananaFarmDev.toc` and `Core/Init.lua` both match `<version>`.
-- CurseForge upload succeeded (with File ID & URL) or dry-run is ready if awaiting confirmation.
+- CurseForge uploads succeeded for both projects (with File IDs & URLs) or dry-run is ready if awaiting confirmation.
 - Release commit and `v<version>` git tag have been created and pushed to GitHub (`origin`).
 
 In your final response to the user:
-1. Provide clickable links to the generated ZIP, Description file, updated `_Release/Release Notes.txt`, and the CurseForge file URL (once uploaded).
-2. Include the ready-to-paste CurseForge Release Note block in a fenced code block (as backup) and remind them if the main Description page needs updating on CurseForge.
+1. Provide clickable links to both generated ZIPs, the Description file, updated `_Release/Release Notes.txt`, and both CurseForge file URLs (once uploaded).
+2. Include the ready-to-paste CurseForge Release Note block in a fenced code block (as backup) and remind them if the main Description pages need updating on both CurseForge projects.
 3. Confirm the commit hash, `v<version>` tag, and that changes were pushed to GitHub.

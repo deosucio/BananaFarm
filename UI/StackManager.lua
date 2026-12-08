@@ -11,7 +11,7 @@ local StackManager = {
 }
 ns.StackManager = StackManager
 
-local ICON_TAG = "|TInterface\\AddOns\\BananaFarm\\Media\\Icon:16:16:0:0|t "
+local ICON_TAG = "|TInterface\\AddOns\\" .. (ns.addonName or "BananaFarm") .. "\\Media\\Icon:16:16:0:0|t "
 
 local function BuildMainDropdownMenu()
     local L = ns.L

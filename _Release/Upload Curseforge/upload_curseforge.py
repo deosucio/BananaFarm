@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """
-Upload a packaged BananaFarm release ZIP to CurseForge via the WoW Upload API.
+Upload packaged BananaFarm release ZIP(s) to CurseForge via the WoW Upload API.
+
+Supports publishing simultaneously to both:
+  - BananaFarm       (CURSEFORGE_PROJECT_ID,           BananaFarm-<version>.zip)
+  - XPTrackerForever (CURSEFORGE_PROJECT_ID_XPTRACKER, XPTrackerForever-<version>.zip)
 
 Reads credentials from `.env` at the repository root (or environment variables):
-  - CURSEFORGE_API_TOKEN  (required)
-  - CURSEFORGE_PROJECT_ID (required, numeric CurseForge project ID)
+  - CURSEFORGE_API_TOKEN            (required)
+  - CURSEFORGE_PROJECT_ID           (required for BananaFarm)
+  - CURSEFORGE_PROJECT_ID_XPTRACKER (required for XPTrackerForever)
 
 API Docs:
   https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-api
@@ -20,12 +25,38 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 ADDON_NAME = "BananaFarm"
+LEGACY_ADDON_NAME = "XPTrackerForever"
 RELEASE_TOC_FILENAME = f"{ADDON_NAME}.toc"
 API_BASE = "https://wow.curseforge.com/api"
 PLACEHOLDER_TOKENS = {"", "XDFASE-ASDWEW", "your-curseforge-api-token-here"}
+
+
+@dataclass(frozen=True)
+class ReleaseTarget:
+    name: str
+    env_var: str
+    zip_prefix: str
+    slug: str | None
+
+
+TARGETS: dict[str, ReleaseTarget] = {
+    ADDON_NAME: ReleaseTarget(
+        name=ADDON_NAME,
+        env_var="CURSEFORGE_PROJECT_ID",
+        zip_prefix=ADDON_NAME,
+        slug="banana-farm",
+    ),
+    LEGACY_ADDON_NAME: ReleaseTarget(
+        name=LEGACY_ADDON_NAME,
+        env_var="CURSEFORGE_PROJECT_ID_XPTRACKER",
+        zip_prefix=LEGACY_ADDON_NAME,
+        slug=None,
+    ),
+}
 
 
 def find_repo_root() -> tuple[Path, Path]:
@@ -58,11 +89,8 @@ def load_dotenv(env_path: Path) -> dict[str, str]:
     return values
 
 
-def get_config(root: Path) -> tuple[str, str]:
-    dotenv = load_dotenv(root / ".env")
-    token = os.environ.get("CURSEFORGE_API_TOKEN") or dotenv.get("CURSEFORGE_API_TOKEN", "")
-    project_id = os.environ.get("CURSEFORGE_PROJECT_ID") or dotenv.get("CURSEFORGE_PROJECT_ID", "")
-    return token.strip(), project_id.strip()
+def get_env_value(dotenv: dict[str, str], key: str) -> str:
+    return (os.environ.get(key) or dotenv.get(key, "")).strip()
 
 
 def parse_toc(toc_path: Path) -> tuple[str | None, list[int]]:
@@ -207,24 +235,36 @@ def upload_file(project_id: str, token: str, metadata: dict, zip_path: Path) -> 
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")
         raise SystemExit(
-            f"ERROR: CurseForge upload failed with HTTP {exc.code}:\n{err_body}"
+            f"ERROR: CurseForge upload failed for project {project_id} with HTTP {exc.code}:\n{err_body}"
         ) from exc
     except urllib.error.URLError as exc:
         raise SystemExit(f"ERROR: Network error uploading to CurseForge: {exc.reason}") from exc
 
 
+def format_file_url(target: ReleaseTarget, project_id: str, file_id: int | str) -> str:
+    if target.slug:
+        return f"https://www.curseforge.com/wow/addons/{target.slug}/files/{file_id}"
+    return f"https://www.curseforge.com/projects/{project_id}/files/{file_id}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Upload a packaged BananaFarm ZIP release to CurseForge."
+        description="Upload packaged BananaFarm / XPTrackerForever ZIP releases to CurseForge."
     )
     parser.add_argument(
         "--version",
-        help="Release version (e.g. 0.5.0). Defaults to ## Version in the workspace .toc file.",
+        help="Release version (e.g. 1.1.0). Defaults to ## Version in the workspace .toc file.",
+    )
+    parser.add_argument(
+        "--target",
+        choices=("all", ADDON_NAME, LEGACY_ADDON_NAME),
+        default="all",
+        help="Which CurseForge project(s) to upload to (default: all).",
     )
     parser.add_argument(
         "--zip",
         dest="zip_path",
-        help="Path to ZIP file. Defaults to _Release/Version/BananaFarm-<version>.zip.",
+        help="Optional custom ZIP path (only valid when --target is a single project).",
     )
     parser.add_argument(
         "--changelog-file",
@@ -258,9 +298,16 @@ def main() -> int:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Validate config, ZIP, and metadata without uploading to CurseForge.",
+        help="Validate config, ZIP(s), and metadata without uploading to CurseForge.",
     )
     args = parser.parse_args()
+
+    if args.zip_path and args.target == "all":
+        print(
+            "ERROR: --zip can only be used with a single --target (BananaFarm or XPTrackerForever).",
+            file=sys.stderr,
+        )
+        return 1
 
     root, toc_path = find_repo_root()
     toc_filename = toc_path.name
@@ -270,10 +317,12 @@ def main() -> int:
         print(f"ERROR: Could not determine version from {toc_filename}. Pass --version.", file=sys.stderr)
         return 1
 
-    token, project_id = get_config(root)
+    dotenv = load_dotenv(root / ".env")
+    token = get_env_value(dotenv, "CURSEFORGE_API_TOKEN")
+    token_ok = bool(token) and token not in PLACEHOLDER_TOKENS
 
     if args.list_versions:
-        if not token or token in PLACEHOLDER_TOKENS:
+        if not token_ok:
             print("ERROR: Set a valid CURSEFORGE_API_TOKEN in .env first.", file=sys.stderr)
             return 1
         ids, matched, unmatched = resolve_game_version_ids(toc_interfaces, token)
@@ -287,14 +336,24 @@ def main() -> int:
         print(f"gameVersions IDs: {ids}")
         return 0
 
-    zip_path = (
-        Path(args.zip_path).resolve()
-        if args.zip_path
-        else (root / "_Release" / "Version" / f"{ADDON_NAME}-{version}.zip")
+    selected_targets = (
+        [TARGETS[ADDON_NAME], TARGETS[LEGACY_ADDON_NAME]]
+        if args.target == "all"
+        else [TARGETS[args.target]]
     )
-    if not zip_path.is_file():
-        print(f"ERROR: ZIP file not found: {zip_path}", file=sys.stderr)
-        return 1
+
+    resolved_targets: list[tuple[ReleaseTarget, str, Path]] = []
+    for target in selected_targets:
+        project_id = get_env_value(dotenv, target.env_var)
+        zip_path = (
+            Path(args.zip_path).resolve()
+            if args.zip_path
+            else (root / "_Release" / "Version" / f"{target.zip_prefix}-{version}.zip")
+        )
+        if not zip_path.is_file():
+            print(f"ERROR: ZIP file not found for {target.name}: {zip_path}", file=sys.stderr)
+            return 1
+        resolved_targets.append((target, project_id, zip_path))
 
     if args.changelog_file:
         changelog = Path(args.changelog_file).read_text(encoding="utf-8").strip()
@@ -310,9 +369,6 @@ def main() -> int:
         return 1
 
     display_name = args.display_name or f"{ADDON_NAME} v{version}"
-
-    token_ok = bool(token) and token not in PLACEHOLDER_TOKENS
-    project_ok = project_id.isdigit()
 
     game_version_ids: list[int] = []
     if args.game_versions:
@@ -337,14 +393,23 @@ def main() -> int:
 
     if args.dry_run:
         print("=== CurseForge Upload [DRY RUN] ===")
-        print(f"  Project ID:  {project_id if project_ok else '<MISSING or NON-NUMERIC in .env>'}")
         print(f"  API Token:   {'<CONFIGURED>' if token_ok else '<MISSING or PLACEHOLDER in .env>'}")
-        print(f"  ZIP File:    {zip_path.relative_to(root)} ({zip_path.stat().st_size / 1024:.1f} KB)")
         print(f"  TOC Targets: {', '.join(interface_to_version_name(i) for i in toc_interfaces)}")
-        print("\nMetadata payload preview:")
+        print("  Projects:")
+        missing_any = not token_ok
+        for target, project_id, zip_path in resolved_targets:
+            project_ok = project_id.isdigit()
+            if not project_ok:
+                missing_any = True
+            print(
+                f"    - {target.name}: "
+                f"Project ID={project_id if project_ok else f'<MISSING {target.env_var}>'} | "
+                f"ZIP={zip_path.relative_to(root)} ({zip_path.stat().st_size / 1024:.1f} KB)"
+            )
+        print("\nMetadata payload preview (shared):")
         print(json.dumps(metadata, indent=2, ensure_ascii=False))
-        if not token_ok or not project_ok:
-            print("\nNOTE: Fill in CURSEFORGE_API_TOKEN and CURSEFORGE_PROJECT_ID in .env before live upload.")
+        if missing_any:
+            print("\nNOTE: Fill in missing credentials/project IDs in .env before live upload.")
         return 0
 
     if not token_ok:
@@ -353,12 +418,13 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    if not project_ok:
-        print(
-            "ERROR: CURSEFORGE_PROJECT_ID must be set to your numeric CurseForge Project ID in .env.",
-            file=sys.stderr,
-        )
-        return 1
+    for target, project_id, _ in resolved_targets:
+        if not project_id.isdigit():
+            print(
+                f"ERROR: {target.env_var} must be set to a numeric CurseForge Project ID in .env.",
+                file=sys.stderr,
+            )
+            return 1
     if not game_version_ids:
         print(
             f"ERROR: Could not resolve any CurseForge gameVersions from {toc_filename}.",
@@ -366,12 +432,14 @@ def main() -> int:
         )
         return 1
 
-    print(f"Uploading {zip_path.name} to CurseForge project {project_id}...")
-    result = upload_file(project_id, token, metadata, zip_path)
-    file_id = result.get("id")
-    print(f"OK: Uploaded successfully! CurseForge File ID: {file_id}")
-    if file_id:
-        print(f"URL: https://www.curseforge.com/wow/addons/banana-farm/files/{file_id}")
+    for target, project_id, zip_path in resolved_targets:
+        print(f"Uploading {zip_path.name} to CurseForge project {target.name} ({project_id})...")
+        result = upload_file(project_id, token, metadata, zip_path)
+        file_id = result.get("id")
+        print(f"OK [{target.name}]: Uploaded successfully! CurseForge File ID: {file_id}")
+        if file_id:
+            print(f"URL [{target.name}]: {format_file_url(target, project_id, file_id)}")
+
     return 0
 
 

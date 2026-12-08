@@ -5,7 +5,7 @@ local MinimapButton = {
 }
 ns.MinimapButton = MinimapButton
 
-local ICON_PATH = "Interface\\AddOns\\BananaFarm\\Media\\Icon"
+local ICON_PATH = "Interface\\AddOns\\" .. (ns.addonName or "BananaFarm") .. "\\Media\\Icon"
 
 local function GetMinimapDB()
     if ns.DB and ns.DB.Init then

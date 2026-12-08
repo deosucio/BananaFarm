@@ -1,5 +1,13 @@
 =======
 
+v1.1.1 — Unified Banana Farm & XPTrackerForever Upgrade Support
++ Seamless XPTrackerForever Upgrade: Updating XPTrackerForever now delivers the full Banana Farm experience while automatically preserving and migrating all existing statistics, farming sessions, daily progress, and character history.
++ Automatic Duplicate Protection: If both BananaFarm and XPTrackerForever are installed and enabled at the same time, Banana Farm automatically takes priority so no duplicate UI frames or slash command conflicts occur.
+* Dynamic Addon Media Paths: Icon and coin textures now resolve dynamically from the active addon folder name across all WoW flavors.
+
+
+=======
+
 v1.1.0 — Custom XP & Reputation Bars, Lossless Migration & Level-Up Fixes
 + Custom XP & Reputation Bars: Replaced the Blizzard XP and Reputation bars with dedicated BananaFarm bars (enabled by default, with auto-width matching, lock/reset positioning, Quest XP overlays, and detailed reputation standing tooltips — or switch back to Original Blizzard Bars in Options).
 + Lossless XPTrackerForever Migration: Automatically merges historical Daily Progress, PvP logs, Level Summaries, Farming Sessions, and per-character data from XPTrackerForever without overwriting existing BananaFarm records.
