@@ -12,6 +12,7 @@ local StackManager = {
 ns.StackManager = StackManager
 
 local ICON_TAG = "|TInterface\\AddOns\\" .. (ns.addonName or "BananaFarm") .. "\\Media\\Icon:16:16:0:0|t "
+local HEADER_BANANA_ICON = "Interface\\AddOns\\" .. (ns.addonName or "BananaFarm") .. "\\Media\\BananaIcon"
 
 local function BuildMainDropdownMenu()
     local L = ns.L
@@ -414,11 +415,17 @@ function StackManager:Init()
     header:RegisterForDrag("LeftButton")
     Theme:ApplyCardStyle(header, 0.82, 0.38, Theme.COLORS.HEADER_BLUE, Theme.COLORS.HEADER_BLUE_BG)
 
+    local headerIcon = header:CreateTexture(nil, "ARTWORK")
+    headerIcon:SetSize(16, 16)
+    headerIcon:SetPoint("LEFT", header, "LEFT", Theme.PADDING_X - 2, 0)
+    headerIcon:SetTexture(HEADER_BANANA_ICON)
+    header.icon = headerIcon
+
     local blueText = Theme.COLORS.HEADER_BLUE_TEXT
     local title = header:CreateFontString(nil, "OVERLAY")
     Theme:ApplyFont(title, blueText[1], blueText[2], blueText[3])
     Theme:SetSingleLine(title)
-    title:SetPoint("LEFT", header, "LEFT", Theme.PADDING_X, 0)
+    title:SetPoint("LEFT", headerIcon, "RIGHT", 5, 0)
     title:SetJustifyH("LEFT")
     header.titleText = title
 

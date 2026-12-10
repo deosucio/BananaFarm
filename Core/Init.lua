@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.addonName = addonName
-ns.VERSION = "1.1.1"
+ns.VERSION = "1.1.2"
 
 local function IsAddonInstalledAndEnabled(name)
     local playerName = type(UnitName) == "function" and UnitName("player") or nil

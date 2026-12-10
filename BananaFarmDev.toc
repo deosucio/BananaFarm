@@ -2,7 +2,7 @@
 ## Title: Banana Farm
 ## Notes: Modular farming tracker for Farm Sessions, Gold/h, Loot Valuation, Daily Progress, and XP / Quest XP.
 ## Author: jp
-## Version: 1.1.1
+## Version: 1.1.2
 ## IconTexture: Interface\AddOns\BananaFarm\Media\Icon
 ## OptionalDeps: XPTrackerForever, TradeSkillMaster, Auctionator, Auc-Advanced
 ## SavedVariables: BananaFarmDB, XPTrackerForeverDB

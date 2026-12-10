@@ -1,5 +1,11 @@
 =======
 
+v1.1.2 — Main Header Banana Icon
++ Main Header Icon: Added a clean, minimalist golden banana icon to the left of the "Banana Farm" title in the main HUD header bar.
+
+
+=======
+
 v1.1.1 — Unified Banana Farm & XPTrackerForever Upgrade Support
 + Seamless XPTrackerForever Upgrade: Updating XPTrackerForever now delivers the full Banana Farm experience while automatically preserving and migrating all existing statistics, farming sessions, daily progress, and character history.
 + Automatic Duplicate Protection: If both BananaFarm and XPTrackerForever are installed and enabled at the same time, Banana Farm automatically takes priority so no duplicate UI frames or slash command conflicts occur.

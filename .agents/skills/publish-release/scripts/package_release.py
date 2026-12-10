@@ -34,6 +34,9 @@ def find_repo_root() -> tuple[Path, Path]:
         release_toc = candidate / RELEASE_TOC_FILENAME
         if release_toc.is_file():
             return candidate, release_toc
+        dev_toc = candidate / f"{PRIMARY_ADDON_NAME}Dev.toc"
+        if dev_toc.is_file():
+            return candidate, dev_toc
     raise SystemExit(
         f"ERROR: Could not locate <folder>.toc or {RELEASE_TOC_FILENAME} from {Path.cwd().resolve()}"
     )
