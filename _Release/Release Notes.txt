@@ -1,5 +1,13 @@
 =======
 
+v1.2.0 — Mailbox Gold Filtering & Dungeon Farm UX Fixes
++ Mailbox Gold Filter (3 Modes): Added a new Mailbox Gold setting under Gold options (and the Gold card menu) with Track All Mailbox Gold, Auction House Mail Only (ignores gold received from or mailed to alts/players while still counting AH sales/outbids), and Ignore Mailbox Gold. Applies to both Session Gold/hr and active Farm Sessions while keeping Total/Realm Gold balances accurate.
+- Dungeon Re-Entry Fix: Re-entering a dungeon after dying (releasing spirit) or while an active manual farm or matching dungeon farm is already running no longer opens a duplicate dungeon prompt or forces the minimized detail window back open. Prompts only when switching to a different dungeon.
+- Pending Dungeon Minimize Fix: Hidden the Minimize button on the dungeon farm prompt while pending (not yet started) so the window cannot be minimized into an unreachable state before a session begins.
+
+
+=======
+
 v1.1.2 — Main Header Banana Icon
 + Main Header Icon: Added a clean, minimalist golden banana icon to the left of the "Banana Farm" title in the main HUD header bar.
 

@@ -1,6 +1,6 @@
-# Banana Farm
+# Banana Farm — Gold, Loot & XP Tracker
 
-**Banana Farm** is a clean, lightweight, modular World of Warcraft addon built for **Farming Sessions, Gold/h tracking, Real-Time Loot Valuation, Daily Progress Charts, and Experience (XP / Quest XP & Reputation Bars)** — engineered first for **WoW Forever** and compatible across Classic Era, TBC Classic, Cataclysm Classic, MoP Classic, and Retail.
+**Banana Farm** is a lightweight, modular World of Warcraft addon for tracking **Gold/hr (GPH), Real-Time Loot Value (TSM / Auctionator / Auctioneer), Dedicated Farming Sessions, Daily Progress Charts, and Experience (XP/hr, Quest XP & Custom Reputation Bars)** — compatible with **Retail (The War Within & Midnight), Classic Era, Anniversary, Cataclysm Classic, MoP Classic, and WoW Forever**.
 
 ![Banana Farm — Farm Sessions Overview](https://media.forgecdn.net/attachments/2339/233/11-farm-sessions-png.png)
 
@@ -8,18 +8,18 @@
 
 ## Why Banana Farm?
 
-- **Dedicated Farming Sessions (`/bfarm farm`):** Start named farming runs with live liquid gold, loot valuation, Gold/h, pause/resume controls, and per-session item breakdowns.
-- **Smart Loot Valuation:** Automatic item pricing via **TradeSkillMaster (TSM)**, **Auctionator**, **Auctioneer**, or **Vendor** fallback, plus optional chat loot value enrichment.
-- **Daily Progress Charts (`/bfarm progress`):** Track your daily **Gold** and **Level / XP** progression with interactive charts and summary tables across characters.
-- **Modular & Compact HUD:** Keep it ultra-minimal with a single metric per card or expand for full stats, drag/resize freely, or lock it in place.
-- **Complete XP, Quest XP & Reputation Bars:** XP/hr, Time-to-Level (TTL), custom **Banana Farm XP & Reputation Bars** with Quest XP segments and standing tooltips, level-up toasts, and per-level summaries.
-- **Bilingual & Seamless Migration:** Full **English (`enUS`)** and **Spanish (`esES`)** support, with automatic lossless migration & merge for players coming from `XPTrackerForever`.
+- **Dedicated Farming Sessions (`/bfarm farm`):** Run named dungeon, fishing, gathering, or open-world gold farms with live liquid gold, looted item value, Gold/hr, pause/resume controls, and full item-by-item breakdowns.
+- **Smart Loot Valuation:** Automatic real-time item pricing powered by **TradeSkillMaster (TSM)**, **Auctionator**, **Auctioneer (Auc-Advanced)**, or **Vendor** fallback — plus optional chat loot value tags.
+- **Daily Progress Charts (`/bfarm progress`):** Interactive daily **Gold** and **Level / XP** graphs, Daily Summaries, and per-level breakdowns across all your characters.
+- **Compact & Modular HUD:** Collapse each module to a single priority metric (e.g., `Gold/h` or `TTL`) or expand for full stats. Freely movable, resizable, and lockable.
+- **Complete XP, Quest XP & Reputation Bars:** Live XP/hr, Time-to-Level (TTL), estimated kills to level, custom **Banana Farm XP & Reputation Bars** with completed/in-progress Quest XP overlays, level-up toasts, and character history.
+- **Bilingual & Seamless Migration:** Full **English (`enUS`)** and **Spanish (`esES`)** support, with automatic lossless migration from `XPTrackerForever`.
 
 ---
 
 ## Compact & Expandable HUD
 
-Collapse any module into a single-line summary when you want a minimal screen, or expand individual cards whenever you need detailed live stats.
+Keep your screen clean by collapsing modules into a single-line summary, or expand any card whenever you want detailed live Gold and XP metrics.
 
 ![Compact Minimized HUD](https://media.forgecdn.net/attachments/2339/222/1-main-module-minimized-png.png)
 
@@ -27,11 +27,11 @@ Collapse any module into a single-line summary when you want a minimal screen, o
 
 ## Dedicated Farming Sessions (`/bfarm farm`)
 
-Run structured farming sessions for dungeons, fishing, open-world spots, herbs, ores, or raw gold:
+Ideal for **raw gold farming, dungeon runs, fishing, herbalism/mining routes, transmog farms, and open-world grinding**:
 
-- Name and start a run with `/bfarm farm start <name>` or directly from the **Farm** button on the HUD.
-- Track **elapsed time**, **liquid gold**, **looted item value**, **total value**, and **Gold/h** in real time.
-- Pause, resume, or stop runs at any time, and inspect full item-by-item loot breakdowns in the **Session Detail** window.
+- Start a named session with `/bfarm farm start <name>` or via the **Farm** button on the HUD.
+- Monitor **elapsed time**, **liquid gold**, **looted item value**, **total value**, **XP/hr**, and **Gold/hr** in real time.
+- Pause, resume, or stop sessions anytime, and inspect every looted item in the **Session Detail** window.
 - Compact active-farm status bar integrated right under the main HUD.
 
 ![Active Fishing Farm Session & Item Breakdown](https://media.forgecdn.net/attachments/2339/232/10-fishing-farm-session-png.png)
@@ -40,10 +40,10 @@ Run structured farming sessions for dungeons, fishing, open-world spots, herbs, 
 
 ## Gold & Loot Valuation Module
 
-- Tracks **Session Gold**, **Gold/hr**, **Loot Value**, **Total Gold**, **Realm Gold**, and customizable **Gold Farming Goals** (`/bfarm goal <amount>`).
-- Supports **TradeSkillMaster**, **Auctionator**, **Auc-Advanced (Auctioneer)**, and **Vendor** pricing sources.
-- Temporary **Loot Log** window (`/bfarm loot`) showing everything you looted in the current session with individual and stacked valuations.
-- Optional chat filter that appends item value and price-source badges to your loot messages.
+- Tracks **Session Gold**, **Gold/hr (GPH)**, **Loot Value**, **Total Gold**, **Realm Gold**, and customizable **Gold Farming Goals** (`/bfarm goal <amount>`).
+- Integrates seamlessly with **TradeSkillMaster (TSM)**, **Auctionator**, **Auc-Advanced (Auctioneer)**, and **Vendor** pricing sources.
+- Temporary **Loot Log** window (`/bfarm loot`) listing everything you looted in the current session with individual and stacked valuations.
+- Optional chat filter that appends item value and price-source badges directly to your loot messages.
 
 ![Gold Module Expanded](https://media.forgecdn.net/attachments/2339/224/3-main-module-gold-png.png)
 
@@ -53,8 +53,8 @@ Run structured farming sessions for dungeons, fishing, open-world spots, herbs, 
 
 ## Daily Progress Charts (`/bfarm progress`)
 
-- Visualize how much **Gold** and **Level / XP** progress you earn day by day.
-- Switch between interactive **Daily Gold**, **Daily XP / Level**, **Daily Summary**, and **Level Summary** views across characters to measure your long-term farming and leveling efficiency.
+- Measure how much **Gold** and **XP / Levels** you earn day by day across your characters.
+- Switch between interactive **Daily Gold**, **Daily XP / Level**, **Daily Summary**, and **Level Summary** views to track your long-term farming and leveling efficiency.
 
 ![Daily Progress — Gold Chart](https://media.forgecdn.net/attachments/2339/228/7-daily-progress-gold-png.png)
 
@@ -101,9 +101,11 @@ Use **`/bfarm`** (or **`/bananafarm`**):
 
 ---
 
-## Upgrading from XPTrackerForever
+## FAQ & Compatibility
 
-**Banana Farm** is the direct evolution of **XPTrackerForever**. Updating `XPTrackerForever` or installing `BananaFarm` automatically preserves and losslessly migrates your settings, farming sessions, daily progress, PvP logs, and character level history. If both `BananaFarm` and `XPTrackerForever` are enabled at the same time, **Banana Farm** automatically takes priority to prevent duplicate frames or conflicts.
+- **Which WoW versions are supported?** Retail (The War Within & Midnight), Classic Era, Classic Anniversary / Hardcore, Cataclysm Classic, MoP Classic, and WoW Forever.
+- **Do I need TSM or Auctionator?** No — they are completely optional. Banana Farm automatically detects **TradeSkillMaster**, **Auctionator**, or **Auctioneer** when installed, and falls back to **Vendor** value otherwise.
+- **Upgrading from XPTrackerForever?** Banana Farm is the direct evolution of **XPTrackerForever**. Updating `XPTrackerForever` or installing `BananaFarm` automatically preserves and losslessly migrates your settings, farming sessions, daily progress, PvP logs, and character level history. If both are enabled at the same time, **Banana Farm** automatically takes priority to prevent duplicate frames or conflicts.
 
 ---
 

@@ -185,6 +185,14 @@ ns:RegisterLocale("esES", {
     GOLD_CHAT_LOOT_SHORT_AH = "AH",
     GOLD_CHAT_LOOT_SHORT_VENDOR = "Vendor",
     GOLD_CHAT_LOOT_SHORT_OFF = "Off",
+    GOLD_MAILBOX_MENU = "Oro del buzón",
+    GOLD_MAILBOX_SHORT_LABEL = "Buzón",
+    GOLD_MAILBOX_ALL = "Registrar todo el buzón (Por defecto)",
+    GOLD_MAILBOX_AH_ONLY = "Solo correos de Subasta (AH)",
+    GOLD_MAILBOX_NONE = "Ignorar oro del buzón",
+    GOLD_MAILBOX_SHORT_ALL = "Todo",
+    GOLD_MAILBOX_SHORT_AH_ONLY = "Solo AH",
+    GOLD_MAILBOX_SHORT_NONE = "Ignorar",
 
     -- Loot Log Floating Window
     LOOT_LOG_TITLE = "Ítems loteados (Sesión)",

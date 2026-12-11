@@ -185,6 +185,14 @@ ns:RegisterLocale("enUS", {
     GOLD_CHAT_LOOT_SHORT_AH = "AH",
     GOLD_CHAT_LOOT_SHORT_VENDOR = "Vendor",
     GOLD_CHAT_LOOT_SHORT_OFF = "Off",
+    GOLD_MAILBOX_MENU = "Mailbox Gold",
+    GOLD_MAILBOX_SHORT_LABEL = "Mailbox",
+    GOLD_MAILBOX_ALL = "Track All Mailbox Gold (Default)",
+    GOLD_MAILBOX_AH_ONLY = "Auction House Mail Only",
+    GOLD_MAILBOX_NONE = "Ignore Mailbox Gold",
+    GOLD_MAILBOX_SHORT_ALL = "All",
+    GOLD_MAILBOX_SHORT_AH_ONLY = "AH Only",
+    GOLD_MAILBOX_SHORT_NONE = "Ignore",
 
     -- Loot Log Floating Window
     LOOT_LOG_TITLE = "Looted Items (Session)",

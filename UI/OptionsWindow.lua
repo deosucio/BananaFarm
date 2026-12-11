@@ -790,8 +790,8 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             btnResetGold:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
             y = y - 24
 
-            -- Price Source, Chat Loot Price & Goal row (compact buttons that open gold-themed selector menus)
-            local btnPrice = Track(CreateActionButton(page, 148, 22, pal, function()
+            -- Price Source & Chat Loot Price row (gold-themed selector menus)
+            local btnPrice = Track(CreateActionButton(page, 226, 22, pal, function()
                 return ns.L["GOLD_MENU_PRICE_SOURCE_SHORT"] .. ": " .. ns.Price:GetActiveSourceShortName(mod:GetPriceSource())
             end, function(btn)
                 local sourceDefs = {
@@ -822,7 +822,7 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             end))
             btnPrice:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
 
-            local btnChatLoot = Track(CreateActionButton(page, 154, 22, pal, function()
+            local btnChatLoot = Track(CreateActionButton(page, 226, 22, pal, function()
                 local mode = mod:GetChatLootPriceMode()
                 local shortVal = (mode == "vendor" and ns.L["GOLD_CHAT_LOOT_SHORT_VENDOR"])
                     or (mode == "off" and ns.L["GOLD_CHAT_LOOT_SHORT_OFF"])
@@ -850,8 +850,39 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 ns.Menu:Open(btn, items, true, pal)
             end))
             btnChatLoot:SetPoint("LEFT", btnPrice, "RIGHT", 6, 0)
+            y = y - 26
 
-            local btnGoal = Track(CreateActionButton(page, 144, 22, pal, function()
+            -- Mailbox Gold & Goal row
+            local btnMailbox = Track(CreateActionButton(page, 226, 22, pal, function()
+                local mode = mod:GetMailboxMode()
+                local shortVal = (mode == "ah_only" and ns.L["GOLD_MAILBOX_SHORT_AH_ONLY"])
+                    or (mode == "none" and ns.L["GOLD_MAILBOX_SHORT_NONE"])
+                    or ns.L["GOLD_MAILBOX_SHORT_ALL"]
+                return ns.L["GOLD_MAILBOX_SHORT_LABEL"] .. ": " .. shortVal
+            end, function(btn)
+                local modeDefs = {
+                    { key = "all", label = ns.L["GOLD_MAILBOX_ALL"] },
+                    { key = "ah_only", label = ns.L["GOLD_MAILBOX_AH_ONLY"] },
+                    { key = "none", label = ns.L["GOLD_MAILBOX_NONE"] },
+                }
+                local items = {}
+                for _, def in ipairs(modeDefs) do
+                    local mKey = def.key
+                    table.insert(items, {
+                        type = "radio",
+                        text = def.label,
+                        isChecked = function() return mod:GetMailboxMode() == mKey end,
+                        func = function()
+                            mod:SetMailboxMode(mKey)
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnMailbox:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local btnGoal = Track(CreateActionButton(page, 226, 22, pal, function()
                 local goal = mod:GetGoalCopper()
                 local goalStr = (goal > 0) and Format.Money(goal) or ns.L["GOLD_GOAL_NOT_SET"]
                 return ns.L["GOLD_MENU_GOAL"] .. ": " .. goalStr
@@ -887,7 +918,7 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 })
                 ns.Menu:Open(btn, items, true, pal)
             end))
-            btnGoal:SetPoint("LEFT", btnChatLoot, "RIGHT", 6, 0)
+            btnGoal:SetPoint("LEFT", btnMailbox, "RIGHT", 6, 0)
             y = y - 28
 
             BuildModuleIndicatorsBlock(page, mod, pal, y)

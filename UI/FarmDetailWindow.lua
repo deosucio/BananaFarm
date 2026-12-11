@@ -54,7 +54,7 @@ local function StartPendingDungeonNow(pending)
     if not pending or not ns.FarmSessions then
         return
     end
-    local run = ns.FarmSessions:CreateAndStart(pending.name, pending.zone, "", true)
+    local run = ns.FarmSessions:CreateAndStart(pending.name, pending.zone, "", true, pending.instanceID)
     FarmDetailWindow.pendingDungeon = nil
     if run then
         FarmDetailWindow.viewingRunId = run.id
@@ -240,11 +240,13 @@ local function EnsureFrame()
         FarmDetailWindow:Close()
     end)
     closeBtn:SetPoint("RIGHT", frame, "TOPRIGHT", -6, -math.floor(HEADER_H / 2))
+    frame.closeBtn = closeBtn
 
     local minBtn = CreateHeaderIconButton(frame, 18, "_", "FARM_DETAIL_TIP_MINIMIZE", pal.accentBright, function()
         FarmDetailWindow:MinimizeToMainPanel()
     end)
     minBtn:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
+    frame.minBtn = minBtn
 
     local lockBtn = CreateHeaderIconButton(frame, 18, "U", "FARM_DETAIL_TIP_LOCK", { 0.75, 0.80, 0.85 }, function()
         local c = ns.DB:GetFarmDetailConfig()
@@ -529,7 +531,7 @@ function FarmDetailWindow:OnSecondaryAction()
     end
 end
 
-function FarmDetailWindow:OpenPendingDungeon(instanceName)
+function FarmDetailWindow:OpenPendingDungeon(instanceName, instanceID)
     local frame = EnsureFrame()
     if not frame then
         return
@@ -537,6 +539,7 @@ function FarmDetailWindow:OpenPendingDungeon(instanceName)
     self.pendingDungeon = {
         name = instanceName,
         zone = instanceName,
+        instanceID = instanceID,
     }
     self.viewingRunId = nil
     self.lootScrollOffset = 0
@@ -559,6 +562,9 @@ function FarmDetailWindow:OpenRun(runId)
 end
 
 function FarmDetailWindow:MinimizeToMainPanel()
+    if self.pendingDungeon then
+        return
+    end
     if self.frame then
         self.frame:Hide()
     end
@@ -617,6 +623,17 @@ function FarmDetailWindow:Refresh()
     local hideXP = IsRunMaxLevel(run, isPending)
 
     -- Header & Status
+    if frame.minBtn and frame.lockBtn and frame.closeBtn then
+        frame.lockBtn:ClearAllPoints()
+        if isPending then
+            frame.minBtn:Hide()
+            frame.lockBtn:SetPoint("RIGHT", frame.closeBtn, "LEFT", -2, 0)
+        else
+            frame.minBtn:Show()
+            frame.lockBtn:SetPoint("RIGHT", frame.minBtn, "LEFT", -2, 0)
+        end
+    end
+
     if isPending then
         frame.titleText:SetText(pending.name or L["FARM_DUNGEON_DEFAULT_NAME"])
         frame.timerText:SetText("00:00")

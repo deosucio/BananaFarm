@@ -74,6 +74,9 @@ local GoldModule = {
         "PLAYER_MONEY",
         "CHAT_MSG_LOOT",
         "BAG_UPDATE_DELAYED",
+        "MAIL_SHOW",
+        "MAIL_CLOSED",
+        "MAIL_INBOX_UPDATE",
     },
 
     -- Runtime session state
@@ -91,6 +94,15 @@ local GoldModule = {
     lastChange = 0,
     displayedLiquidPerHour = 0,
     displayedTotalPerHour = 0,
+
+    -- Mailbox gold filtering state
+    mailOpen = false,
+    mailClosedAt = 0,
+    inboxSnapshot = {},
+    pendingAHCredit = 0,
+    pendingAHCreditExpires = 0,
+    mailHooksRegistered = false,
+    lastFilteredMoneyEvent = nil,
 }
 
 function GoldModule:GetSessionElapsed()
@@ -591,6 +603,217 @@ function GoldModule:SetChatLootPriceMode(mode)
     modDB.chatLootPriceMode = mode
 end
 
+function GoldModule:GetMailboxMode()
+    local modDB = ns.DB:GetModuleDB(self.id)
+    local mode = modDB.mailboxMode
+    if mode ~= "all" and mode ~= "ah_only" and mode ~= "none" then
+        mode = "all"
+        modDB.mailboxMode = mode
+    end
+    return mode
+end
+
+function GoldModule:SetMailboxMode(mode)
+    if mode ~= "all" and mode ~= "ah_only" and mode ~= "none" then
+        mode = "all"
+    end
+    local modDB = ns.DB:GetModuleDB(self.id)
+    modDB.mailboxMode = mode
+end
+
+local ahSubjectPatterns = {}
+local function RegisterAHSubjectPattern(template)
+    if type(template) ~= "string" or template == "" then
+        return
+    end
+    local p = template:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    p = p:gsub("%%%%1%%%$s", ".*"):gsub("%%%%s", ".*")
+    table.insert(ahSubjectPatterns, "^" .. p .. "$")
+end
+
+RegisterAHSubjectPattern(AUCTION_SOLD_MAIL_SUBJECT)
+RegisterAHSubjectPattern(AUCTION_OUTBID_MAIL_SUBJECT)
+RegisterAHSubjectPattern(AUCTION_REMOVED_MAIL_SUBJECT)
+RegisterAHSubjectPattern(AUCTION_EXPIRED_MAIL_SUBJECT)
+RegisterAHSubjectPattern(AUCTION_WON_MAIL_SUBJECT)
+RegisterAHSubjectPattern(AUCTION_INVOICE_MAIL_SUBJECT)
+
+local function IsAuctionHouseSender(sender)
+    if type(sender) ~= "string" or sender == "" then
+        return false
+    end
+    local lower = sender:lower()
+    if type(AUCTION_HOUSE) == "string" and AUCTION_HOUSE ~= "" and lower:find(AUCTION_HOUSE:lower(), 1, true) then
+        return true
+    end
+    if type(BUTTON_LAG_AUCTIONHOUSE) == "string" and BUTTON_LAG_AUCTIONHOUSE ~= "" and lower:find(BUTTON_LAG_AUCTIONHOUSE:lower(), 1, true) then
+        return true
+    end
+    if lower:find("auction house", 1, true) or lower:find("casa de subastas", 1, true) then
+        return true
+    end
+    if lower:find("black market", 1, true) or lower:find("mercado negro", 1, true) then
+        return true
+    end
+    return false
+end
+
+local function IsAuctionHouseMail(index)
+    if type(index) ~= "number" or index < 1 then
+        return false
+    end
+
+    if type(GetInboxInvoiceInfo) == "function" then
+        local ok, invoiceType = pcall(GetInboxInvoiceInfo, index)
+        if ok and type(invoiceType) == "string" and invoiceType ~= "" then
+            return true
+        end
+    end
+
+    if type(GetInboxHeaderInfo) == "function" then
+        local ok, _, _, sender, subject, _, _, _, _, _, _, _, canReply = pcall(GetInboxHeaderInfo, index)
+        if ok and not canReply then
+            if IsAuctionHouseSender(sender) then
+                return true
+            end
+            if type(subject) == "string" and subject ~= "" then
+                for _, pat in ipairs(ahSubjectPatterns) do
+                    if subject:match(pat) then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+
+    return false
+end
+
+function GoldModule:RefreshInboxSnapshot()
+    local snap = {}
+    if type(GetInboxNumItems) == "function" and type(GetInboxHeaderInfo) == "function" then
+        local numItems = GetInboxNumItems() or 0
+        for i = 1, numItems do
+            local ok, _, _, _, _, money = pcall(GetInboxHeaderInfo, i)
+            if ok then
+                snap[i] = {
+                    money = tonumber(money) or 0,
+                    isAH = IsAuctionHouseMail(i),
+                }
+            end
+        end
+    end
+    self.inboxSnapshot = snap
+end
+
+function GoldModule:OnInboxMoneyTaken(index)
+    if type(index) ~= "number" or index < 1 then
+        return
+    end
+
+    local money = 0
+    local isAH = false
+
+    if type(GetInboxHeaderInfo) == "function" then
+        local ok, _, _, _, _, liveMoney = pcall(GetInboxHeaderInfo, index)
+        if ok and tonumber(liveMoney) and tonumber(liveMoney) > 0 then
+            money = tonumber(liveMoney)
+            isAH = IsAuctionHouseMail(index)
+        end
+    end
+
+    local cached = self.inboxSnapshot and self.inboxSnapshot[index]
+    if money <= 0 and cached and (cached.money or 0) > 0 then
+        money = cached.money
+        isAH = cached.isAH == true
+    end
+
+    if isAH and money > 0 then
+        local now = GetTime()
+        if now > (self.pendingAHCreditExpires or 0) then
+            self.pendingAHCredit = 0
+        end
+        self.pendingAHCredit = (self.pendingAHCredit or 0) + money
+        self.pendingAHCreditExpires = now + 5
+        if cached then
+            cached.money = 0
+        end
+    end
+end
+
+function GoldModule:IsMailboxContextActive()
+    if self.mailOpen then
+        return true
+    end
+    if MailFrame and type(MailFrame.IsShown) == "function" and MailFrame:IsShown() then
+        return true
+    end
+    if (self.mailClosedAt or 0) > 0 and (GetTime() - self.mailClosedAt) <= 0.4 then
+        return true
+    end
+    return false
+end
+
+function GoldModule:FilterMailboxDelta(curMoney, delta)
+    if not delta or delta == 0 then
+        return 0
+    end
+
+    local now = GetTime()
+    local last = self.lastFilteredMoneyEvent
+    if last and last.curMoney == curMoney and last.delta == delta and (now - last.t) < 0.05 then
+        return last.allowed
+    end
+
+    local mode = self:GetMailboxMode()
+    local allowed = delta
+
+    if mode ~= "all" and self:IsMailboxContextActive() then
+        if mode == "none" then
+            allowed = 0
+        elseif mode == "ah_only" then
+            if delta < 0 then
+                allowed = 0
+            else
+                if now > (self.pendingAHCreditExpires or 0) then
+                    self.pendingAHCredit = 0
+                end
+                if (self.pendingAHCredit or 0) > 0 then
+                    allowed = math.min(delta, self.pendingAHCredit)
+                    self.pendingAHCredit = math.max(0, self.pendingAHCredit - allowed)
+                else
+                    allowed = 0
+                end
+            end
+        end
+    end
+
+    self.lastFilteredMoneyEvent = {
+        t = now,
+        curMoney = curMoney,
+        delta = delta,
+        allowed = allowed,
+    }
+    return allowed
+end
+
+function GoldModule:MAIL_SHOW()
+    self.mailOpen = true
+    self.mailClosedAt = 0
+    self:RefreshInboxSnapshot()
+end
+
+function GoldModule:MAIL_CLOSED()
+    self.mailOpen = false
+    self.mailClosedAt = GetTime()
+end
+
+function GoldModule:MAIL_INBOX_UPDATE()
+    if self.mailOpen or (MailFrame and type(MailFrame.IsShown) == "function" and MailFrame:IsShown()) then
+        self:RefreshInboxSnapshot()
+    end
+end
+
 local function LootChatMessageFilter(_, _, msg, ...)
     if type(msg) ~= "string" or msg:find("BananaFarm", 1, true) then
         return false
@@ -629,6 +852,19 @@ function GoldModule:OnEnteringWorld(isInitialLogin, isReloadingUi)
         if type(addFilter) == "function" then
             self.chatLootFilterRegistered = true
             addFilter("CHAT_MSG_LOOT", LootChatMessageFilter)
+        end
+    end
+    if not self.mailHooksRegistered and type(hooksecurefunc) == "function" then
+        self.mailHooksRegistered = true
+        if type(TakeInboxMoney) == "function" then
+            hooksecurefunc("TakeInboxMoney", function(index)
+                GoldModule:OnInboxMoneyTaken(index)
+            end)
+        end
+        if type(AutoLootMailItem) == "function" then
+            hooksecurefunc("AutoLootMailItem", function(index)
+                GoldModule:OnInboxMoneyTaken(index)
+            end)
         end
     end
     self:UpdateCharacterGoldCache()
@@ -779,6 +1015,25 @@ function GoldModule:GetMenuActions()
         })
     end
 
+    local mailboxItems = {}
+    for _, def in ipairs({
+        { key = "all", label = L["GOLD_MAILBOX_ALL"] },
+        { key = "ah_only", label = L["GOLD_MAILBOX_AH_ONLY"] },
+        { key = "none", label = L["GOLD_MAILBOX_NONE"] },
+    }) do
+        local mKey = def.key
+        table.insert(mailboxItems, {
+            type = "radio",
+            text = def.label,
+            isChecked = function()
+                return self:GetMailboxMode() == mKey
+            end,
+            func = function()
+                self:SetMailboxMode(mKey)
+            end,
+        })
+    end
+
     return {
         {
             type = "button",
@@ -808,6 +1063,11 @@ function GoldModule:GetMenuActions()
         },
         {
             type = "submenu",
+            text = L["GOLD_MAILBOX_MENU"],
+            items = mailboxItems,
+        },
+        {
+            type = "submenu",
             text = L["GOLD_MENU_GOAL"],
             items = goalItems,
         },
@@ -830,6 +1090,7 @@ function GoldModule:PLAYER_MONEY()
 
     local delta = currentMoney - self.lastMoney
     self.lastMoney = currentMoney
+    delta = self:FilterMailboxDelta(currentMoney, delta)
 
     if delta ~= 0 then
         if delta > 0 then

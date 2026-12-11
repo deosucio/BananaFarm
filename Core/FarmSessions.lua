@@ -322,7 +322,7 @@ function FarmSessions:GetRunRates(run, mode)
     return xph, gph
 end
 
-function FarmSessions:CreateAndStart(name, zoneOverride, subzoneOverride, isDungeon)
+function FarmSessions:CreateAndStart(name, zoneOverride, subzoneOverride, isDungeon, instanceID)
     local fdb = self:GetDB()
 
     -- Single active farm rule: finish any previous running/paused run before starting a new one
@@ -358,6 +358,7 @@ function FarmSessions:CreateAndStart(name, zoneOverride, subzoneOverride, isDung
         levelEnd = level,
         status = "running",
         isDungeon = isDungeon and true or false,
+        instanceID = instanceID,
         createdAt = nowEpoch,
         updatedAt = nowEpoch,
         segments = 1,
@@ -594,6 +595,11 @@ function FarmSessions:OnMoneyChanged()
     local delta = curMoney - (self.lastMoney or curMoney)
     self.lastMoney = curMoney
 
+    local goldMod = ns.GetModule and ns:GetModule("gold")
+    if goldMod and type(goldMod.FilterMailboxDelta) == "function" then
+        delta = goldMod:FilterMailboxDelta(curMoney, delta)
+    end
+
     -- Only count positive gold gained (ignore repairs/purchases)
     if delta > 0 and self:IsRunning() then
         local run = self:GetActiveRun()
@@ -799,7 +805,11 @@ function FarmSessions:CheckDungeonAutoOpen()
     instanceType = Compat and Compat.Readable and Compat.Readable(instanceType) or instanceType
 
     if not inInstance or instanceType ~= "party" then
-        self.lastPromptedInstanceKey = nil
+        local isGhost = type(UnitIsDeadOrGhost) == "function" and UnitIsDeadOrGhost("player")
+        isGhost = Compat and Compat.Readable and Compat.Readable(isGhost) or isGhost
+        if not isGhost then
+            self.lastPromptedInstanceKey = nil
+        end
         return
     end
 
@@ -826,17 +836,22 @@ function FarmSessions:CheckDungeonAutoOpen()
     end
     self.lastPromptedInstanceKey = instKey
 
-    -- If already actively running a farm for this exact dungeon, just show its detail HUD
+    -- Respect active/paused farms: never interrupt a manual farm or a farm for this same dungeon.
+    -- Only prompt when switching to a different dungeon than the active dungeon farm.
     local state, activeRun = self:GetActiveState()
-    if (state == "running" or state == "paused") and activeRun and activeRun.isDungeon and activeRun.zone == instName then
-        if ns.FarmDetailWindow and ns.FarmDetailWindow.OpenRun then
-            ns.FarmDetailWindow:OpenRun(activeRun.id)
+    if (state == "running" or state == "paused") and activeRun then
+        if not activeRun.isDungeon then
+            return
         end
-        return
+        local sameByID = (activeRun.instanceID ~= nil and instID ~= nil and activeRun.instanceID == instID)
+        local sameByName = (activeRun.zone == instName)
+        if sameByID or sameByName then
+            return
+        end
     end
 
     if ns.FarmDetailWindow and ns.FarmDetailWindow.OpenPendingDungeon then
-        ns.FarmDetailWindow:OpenPendingDungeon(instName)
+        ns.FarmDetailWindow:OpenPendingDungeon(instName, instID)
     end
 end
 
