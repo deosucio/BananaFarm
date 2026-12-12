@@ -1,5 +1,12 @@
 =======
 
+v1.2.1 — Toggleable Level-Up Chat Announcements & Compact Options Dropdown
++ Level-Up Chat Announce Toggles: Added independent "Announce Level-Up in Guild" and "Announce Level-Up in Party" options in the Experience (XP) Options tab and XP card context menu, allowing you to disable guild and/or party level-up chat posts while keeping the level-up toast and history intact.
+* Compact Minimized Indicator Selector: Replaced the tall multi-row radio grid for "Minimized Indicator" with a single-line themed dropdown selector in both the Experience (XP) and Gold options tabs.
+
+
+=======
+
 v1.2.0 — Mailbox Gold Filtering & Dungeon Farm UX Fixes
 + Mailbox Gold Filter (3 Modes): Added a new Mailbox Gold setting under Gold options (and the Gold card menu) with Track All Mailbox Gold, Auction House Mail Only (ignores gold received from or mailed to alts/players while still counting AH sales/outbids), and Ignore Mailbox Gold. Applies to both Session Gold/hr and active Farm Sessions while keeping Total/Realm Gold balances accurate.
 - Dungeon Re-Entry Fix: Re-entering a dungeon after dying (releasing spirit) or while an active manual farm or matching dungeon farm is already running no longer opens a duplicate dungeon prompt or forces the minimized detail window back open. Prompts only when switching to a different dungeon.

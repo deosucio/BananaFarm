@@ -92,6 +92,8 @@ ns:RegisterLocale("esES", {
     XP_MENU_RESET_SESSION = "Reiniciar sesión de XP",
     XP_MENU_VIEW_HISTORY = "Ver historial de niveles",
     XP_MENU_MOB_TOOLTIP = "Mostrar XP en tooltip de enemigos",
+    XP_MENU_ANNOUNCE_GUILD = "Anunciar subida en Hermandad",
+    XP_MENU_ANNOUNCE_PARTY = "Anunciar subida en Grupo",
 
     -- Mob Tooltip XP Lines
     XP_TOOLTIP_XP_EXACT_FMT = "XP: %s",

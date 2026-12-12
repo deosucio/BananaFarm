@@ -719,6 +719,28 @@ function XPModule:GetMenuActions()
                 modDB.showMobTooltip = (modDB.showMobTooltip == false)
             end,
         },
+        {
+            type = "checkbox",
+            text = L["XP_MENU_ANNOUNCE_GUILD"],
+            isChecked = function()
+                return ns.DB:GetModuleDB(self.id).announceLevelUpGuild ~= false
+            end,
+            func = function()
+                local modDB = ns.DB:GetModuleDB(self.id)
+                modDB.announceLevelUpGuild = (modDB.announceLevelUpGuild == false)
+            end,
+        },
+        {
+            type = "checkbox",
+            text = L["XP_MENU_ANNOUNCE_PARTY"],
+            isChecked = function()
+                return ns.DB:GetModuleDB(self.id).announceLevelUpParty ~= false
+            end,
+            func = function()
+                local modDB = ns.DB:GetModuleDB(self.id)
+                modDB.announceLevelUpParty = (modDB.announceLevelUpParty == false)
+            end,
+        },
     }
 end
 
@@ -732,8 +754,11 @@ function XPModule:ShowLevelUpSummary(newLevel, completedLevel, timePlayed, total
     local kStr = Format.Number(kCount)
 
     if saveToHistory then
+        local modDB = ns.DB:GetModuleDB(self.id)
+        local announceGuild = (modDB.announceLevelUpGuild ~= false)
+        local announceParty = (modDB.announceLevelUpParty ~= false)
         local sendChat = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-        if type(sendChat) == "function" then
+        if (announceGuild or announceParty) and type(sendChat) == "function" then
             local announceMsg = string.format(
                 L["XP_CHAT_LEVELUP_ANNOUNCE_FMT"],
                 playerName,
@@ -743,29 +768,31 @@ function XPModule:ShowLevelUpSummary(newLevel, completedLevel, timePlayed, total
                 kStr
             ):gsub("|", "-")
 
-            if type(IsInGuild) == "function" and IsInGuild() then
+            if announceGuild and type(IsInGuild) == "function" and IsInGuild() then
                 pcall(sendChat, announceMsg, "GUILD")
             end
 
-            local inHomeParty = false
-            local inInstanceParty = false
-            if type(IsInGroup) == "function" then
-                if LE_PARTY_CATEGORY_HOME then
-                    inHomeParty = IsInGroup(LE_PARTY_CATEGORY_HOME) and not (type(IsInRaid) == "function" and IsInRaid(LE_PARTY_CATEGORY_HOME))
-                else
-                    inHomeParty = IsInGroup() and not (type(IsInRaid) == "function" and IsInRaid())
+            if announceParty then
+                local inHomeParty = false
+                local inInstanceParty = false
+                if type(IsInGroup) == "function" then
+                    if LE_PARTY_CATEGORY_HOME then
+                        inHomeParty = IsInGroup(LE_PARTY_CATEGORY_HOME) and not (type(IsInRaid) == "function" and IsInRaid(LE_PARTY_CATEGORY_HOME))
+                    else
+                        inHomeParty = IsInGroup() and not (type(IsInRaid) == "function" and IsInRaid())
+                    end
+                    if LE_PARTY_CATEGORY_INSTANCE then
+                        inInstanceParty = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not (type(IsInRaid) == "function" and IsInRaid(LE_PARTY_CATEGORY_INSTANCE))
+                    end
+                elseif type(GetNumPartyMembers) == "function" then
+                    inHomeParty = (GetNumPartyMembers() or 0) > 0
                 end
-                if LE_PARTY_CATEGORY_INSTANCE then
-                    inInstanceParty = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not (type(IsInRaid) == "function" and IsInRaid(LE_PARTY_CATEGORY_INSTANCE))
-                end
-            elseif type(GetNumPartyMembers) == "function" then
-                inHomeParty = (GetNumPartyMembers() or 0) > 0
-            end
 
-            if inHomeParty then
-                pcall(sendChat, announceMsg, "PARTY")
-            elseif inInstanceParty then
-                pcall(sendChat, announceMsg, "INSTANCE_CHAT")
+                if inHomeParty then
+                    pcall(sendChat, announceMsg, "PARTY")
+                elseif inInstanceParty then
+                    pcall(sendChat, announceMsg, "INSTANCE_CHAT")
+                end
             end
         end
 

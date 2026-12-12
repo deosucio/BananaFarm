@@ -194,6 +194,57 @@ local function CreateActionButton(parent, width, height, palette, labelGetter, o
     return btn
 end
 
+-- Helper: crisp dark themed dropdown selector using ns.Menu
+local function CreateDropdown(parent, width, height, palette, valueGetter, buildItemsFn)
+    local pal = palette or Theme.PALETTES.default
+    local accent = pal.accent
+
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(width or 240, height or 22)
+    btn:RegisterForClicks("LeftButtonUp")
+    Theme:ApplyCardStyle(btn, 0.82, 0.52, accent, pal.cardBg)
+
+    local valueText = btn:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(valueText, 0.96, 0.96, 0.96, 12)
+    Theme:SetSingleLine(valueText)
+    valueText:SetPoint("LEFT", btn, "LEFT", 8, 0)
+    valueText:SetPoint("RIGHT", btn, "RIGHT", -22, 0)
+    valueText:SetJustifyH("LEFT")
+
+    -- Crisp downward triangle chevron (pixel slices matching UI/Menu.lua style)
+    local chevronWidths = { 7, 5, 3, 1 }
+    local chevronY = { 2, 1, 0, -1 }
+    for i = 1, #chevronWidths do
+        local slice = Theme:CreateSolidTexture(btn, "OVERLAY", accent[1], accent[2], accent[3], 0.92)
+        slice:SetSize(chevronWidths[i], 1)
+        slice:SetPoint("RIGHT", btn, "RIGHT", -9 - math.floor((7 - chevronWidths[i]) / 2), chevronY[i])
+    end
+
+    function btn:Refresh()
+        if valueGetter then
+            valueText:SetText(type(valueGetter) == "function" and valueGetter() or tostring(valueGetter))
+        end
+    end
+
+    btn:SetScript("OnEnter", function(self)
+        Theme:ApplyCardStyle(self, 0.92, 0.92, accent, pal.menuBg)
+    end)
+    btn:SetScript("OnLeave", function(self)
+        Theme:ApplyCardStyle(self, 0.82, 0.52, accent, pal.cardBg)
+    end)
+    btn:SetScript("OnClick", function(self)
+        if not ns.Menu or not buildItemsFn then
+            return
+        end
+        local items = buildItemsFn()
+        if type(items) == "table" and #items > 0 then
+            ns.Menu:Open(self, items, true, pal)
+        end
+    end)
+
+    return btn
+end
+
 local function CreateSectionHeader(parent, palette, textGetter)
     local pal = palette or Theme.PALETTES.default
     local accent = pal.accent
@@ -576,28 +627,56 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
         btnNone:SetPoint("LEFT", btnAll, "RIGHT", 8, 0)
         y = y - 28
 
-        -- Dedicated section below Show Indicators: Minimized Indicator (radio grid)
-        local hMin = Track(CreateSectionHeader(page, pal, function() return ns.L["MENU_MINIMIZED_INDICATOR"] end))
-        hMin:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
-        hMin:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
-        y = y - 22
+        -- Compact single-row dropdown selector: Minimized Indicator
+        local minLabel = page:CreateFontString(nil, "OVERLAY")
+        Theme:ApplyFont(minLabel, pal.accent[1], pal.accent[2], pal.accent[3], 12)
+        Theme:SetSingleLine(minLabel)
+        minLabel:SetPoint("TOPLEFT", page, "TOPLEFT", 2, y - 4)
+        Track({
+            Refresh = function()
+                minLabel:SetText((ns.L["MENU_MINIMIZED_INDICATOR"] or "Minimized Indicator") .. ":")
+            end,
+        })
 
-        for i, metric in ipairs(metrics) do
-            local mKey = metric.key
-            local col = (i - 1) % 2
-            local rowIdx = math.floor((i - 1) / 2)
-            local rb = Track(CreateRadio(
-                page,
-                220,
-                pal,
-                function() return ResolveMetricMenuLabel(metric) end,
-                function() return ns.DB:GetMinimizedMetric(mod.id) == mKey end,
-                function() ns.DB:SetMinimizedMetric(mod.id, mKey) end
-            ))
-            rb:SetPoint("TOPLEFT", page, "TOPLEFT", col * 230, y - (rowIdx * 19))
-        end
+        local ddMin = Track(CreateDropdown(
+            page,
+            265,
+            22,
+            pal,
+            function()
+                local curKey = ns.DB:GetMinimizedMetric(mod.id)
+                for _, metric in ipairs(metrics) do
+                    if metric.key == curKey then
+                        return ResolveMetricMenuLabel(metric)
+                    end
+                end
+                return metrics[1] and ResolveMetricMenuLabel(metrics[1]) or "-"
+            end,
+            function()
+                local items = {}
+                for _, metric in ipairs(metrics) do
+                    local mKey = metric.key
+                    table.insert(items, {
+                        type = "radio",
+                        text = ResolveMetricMenuLabel(metric),
+                        isChecked = function()
+                            return ns.DB:GetMinimizedMetric(mod.id) == mKey
+                        end,
+                        func = function()
+                            ns.DB:SetMinimizedMetric(mod.id, mKey)
+                            if ns.Menu then
+                                ns.Menu:CloseAll()
+                            end
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                return items
+            end
+        ))
+        ddMin:SetPoint("TOPLEFT", page, "TOPLEFT", 185, y)
 
-        y = y - (numRows * 19) - 10
+        y = y - 32
         page:SetHeight(math.max(360, math.abs(y) + 34))
         return y
     end
@@ -644,6 +723,33 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 end
             ))
             cbTooltip:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            y = y - 22
+
+            local cbAnnounceGuild = Track(CreateCheckbox(
+                page,
+                225,
+                pal,
+                function() return ns.L["XP_MENU_ANNOUNCE_GUILD"] end,
+                function() return ns.DB:GetModuleDB("xp").announceLevelUpGuild ~= false end,
+                function()
+                    local db = ns.DB:GetModuleDB("xp")
+                    db.announceLevelUpGuild = (db.announceLevelUpGuild == false)
+                end
+            ))
+            cbAnnounceGuild:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbAnnounceParty = Track(CreateCheckbox(
+                page,
+                225,
+                pal,
+                function() return ns.L["XP_MENU_ANNOUNCE_PARTY"] end,
+                function() return ns.DB:GetModuleDB("xp").announceLevelUpParty ~= false end,
+                function()
+                    local db = ns.DB:GetModuleDB("xp")
+                    db.announceLevelUpParty = (db.announceLevelUpParty == false)
+                end
+            ))
+            cbAnnounceParty:SetPoint("TOPLEFT", page, "TOPLEFT", 230, y)
             y = y - 26
 
             y = BuildModuleIndicatorsBlock(page, mod, pal, y)

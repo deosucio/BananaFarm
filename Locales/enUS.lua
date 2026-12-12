@@ -92,6 +92,8 @@ ns:RegisterLocale("enUS", {
     XP_MENU_RESET_SESSION = "Reset XP Session",
     XP_MENU_VIEW_HISTORY = "View Level History",
     XP_MENU_MOB_TOOLTIP = "Show XP in Mob Tooltips",
+    XP_MENU_ANNOUNCE_GUILD = "Announce Level-Up in Guild",
+    XP_MENU_ANNOUNCE_PARTY = "Announce Level-Up in Party",
 
     -- Mob Tooltip XP Lines
     XP_TOOLTIP_XP_EXACT_FMT = "XP: %s",
