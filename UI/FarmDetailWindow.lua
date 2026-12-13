@@ -14,14 +14,22 @@ ns.FarmDetailWindow = FarmDetailWindow
 
 local OVERWRITE_POPUP_KEY = "XPTRACKERFOREVER_DUNGEON_OVERWRITE_FARM"
 
-local HEADER_H = 28
-local STATUS_H = 18
-local METRIC_ROW_H = 30
+local HEADER_H = 26
+local STATUS_H = 17
+local METRIC_ROW_H = 29
 local SECTION_HEADER_H = 20
 local LOOT_ROW_H = 19
-local MAX_LOOT_ROWS = 6
-local FOOTER_H = 30
-local PAD_X = 10
+local DEFAULT_MAX_LOOT_ROWS = 6
+local MAX_LOOT_ROWS_POOL = 20
+local FOOTER_H = 28
+local FOOTER_BOTTOM_PAD = 12
+local PAD_X = 8
+
+local DEFAULT_WIDTH = 250
+local MIN_WIDTH = 220
+local MAX_WIDTH = 440
+local MIN_HEIGHT = 210
+local MAX_HEIGHT = 560
 
 local QUALITY_COLORS = {
     [0] = { 0.62, 0.62, 0.62 },
@@ -31,6 +39,148 @@ local QUALITY_COLORS = {
     [4] = { 0.64, 0.21, 0.93 },
     [5] = { 1.00, 0.50, 0.00 },
 }
+
+local MAX_DISPLAY_METRICS = 6
+
+local METRIC_DEFS = {
+    {
+        key = "xp",
+        labelKey = "FARM_DETAIL_METRIC_XP",
+        color = { 0.42, 0.95, 0.55 },
+        format = function(ctx) return Format.Number(ctx.xpGained) end,
+    },
+    {
+        key = "xph",
+        labelKey = "FARM_DETAIL_METRIC_XPH",
+        color = { 0.70, 0.96, 0.78 },
+        format = function(ctx) return Format.Number(math.floor(ctx.xph + 0.5)) .. "/h" end,
+    },
+    {
+        key = "goldTotal",
+        labelKey = "FARM_DETAIL_METRIC_GOLD",
+        color = { 1.00, 0.84, 0.30 },
+        format = function(ctx) return Format.Money(ctx.goldTotal) end,
+    },
+    {
+        key = "gph",
+        labelKey = "FARM_DETAIL_METRIC_GPH",
+        color = { 1.00, 0.90, 0.52 },
+        format = function(ctx) return Format.Money(math.floor(ctx.gph + 0.5)) .. "/h" end,
+    },
+    {
+        key = "liquidGold",
+        labelKey = "FARM_DETAIL_METRIC_LIQUID",
+        color = { 0.98, 0.82, 0.25 },
+        format = function(ctx) return Format.Money(ctx.liquidEarned) end,
+    },
+    {
+        key = "lootValue",
+        labelKey = "FARM_DETAIL_METRIC_LOOT_VAL",
+        color = { 0.92, 0.78, 0.42 },
+        format = function(ctx) return Format.Money(ctx.lootActiveCopper) end,
+    },
+    {
+        key = "lootAh",
+        labelKey = "FARM_DETAIL_METRIC_LOOT_AH",
+        color = { 0.55, 0.86, 1.00 },
+        format = function(ctx) return Format.Money(ctx.lootAhCopper) end,
+    },
+    {
+        key = "lootVendor",
+        labelKey = "FARM_DETAIL_METRIC_LOOT_VENDOR",
+        color = { 0.90, 0.85, 0.72 },
+        format = function(ctx) return Format.Money(ctx.lootVendorCopper) end,
+    },
+    {
+        key = "mobs",
+        labelKey = "FARM_DETAIL_METRIC_MOBS",
+        color = { 0.92, 0.72, 0.45 },
+        format = function(ctx) return Format.Number(ctx.mobsKilled) end,
+    },
+    {
+        key = "mobsPerHour",
+        labelKey = "FARM_DETAIL_METRIC_KPH",
+        color = { 0.95, 0.65, 0.42 },
+        format = function(ctx) return Format.Number(math.floor(ctx.mobsPerHour + 0.5)) .. "/h" end,
+    },
+    {
+        key = "goldPerMob",
+        labelKey = "FARM_DETAIL_METRIC_GPM",
+        color = { 1.00, 0.86, 0.45 },
+        format = function(ctx) return Format.Money(math.floor(ctx.goldPerMob + 0.5)) end,
+    },
+    {
+        key = "xpPerMob",
+        labelKey = "FARM_DETAIL_METRIC_XPM",
+        color = { 0.55, 0.95, 0.68 },
+        format = function(ctx) return Format.Number(math.floor(ctx.xpPerMob + 0.5)) end,
+    },
+    {
+        key = "items",
+        labelKey = "FARM_DETAIL_METRIC_ITEMS",
+        color = { 0.75, 0.85, 0.98 },
+        format = function(ctx) return Format.Number(ctx.lootCount) end,
+    },
+    {
+        key = "uniqueItems",
+        labelKey = "FARM_DETAIL_METRIC_UNIQUE",
+        color = { 0.72, 0.80, 0.96 },
+        format = function(ctx) return Format.Number(ctx.uniqueItems) end,
+    },
+}
+
+local METRIC_DEFS_BY_KEY = {}
+for _, def in ipairs(METRIC_DEFS) do
+    METRIC_DEFS_BY_KEY[def.key] = def
+end
+
+local function OpenStatsMenu(anchorBtn)
+    if not ns.Menu or not anchorBtn then
+        return
+    end
+    local L = ns.L
+    local pal = Theme:GetModulePalette("blue")
+    local selected = ns.DB:GetFarmDetailMetrics()
+    local items = {
+        {
+            type = "title",
+            text = string.format(L["FARM_DETAIL_STATS_MENU_TITLE_FMT"] or "Stats (%d / %d)", #selected, MAX_DISPLAY_METRICS),
+        },
+    }
+
+    for _, def in ipairs(METRIC_DEFS) do
+        local key = def.key
+        local label = L[def.labelKey] or key
+        table.insert(items, {
+            type = "checkbox",
+            text = label,
+            isChecked = function()
+                return ns.DB:IsFarmDetailMetricSelected(key)
+            end,
+            func = function()
+                local ok = ns.DB:ToggleFarmDetailMetric(key)
+                if not ok then
+                    ns:Print(L["FARM_DETAIL_STATS_MAX_MSG"] or "You can display up to 6 stats. Uncheck one first.")
+                    return
+                end
+                FarmDetailWindow:Refresh()
+                OpenStatsMenu(anchorBtn)
+            end,
+        })
+    end
+
+    table.insert(items, { type = "divider" })
+    table.insert(items, {
+        type = "button",
+        text = L["MENU_RESTORE_DEFAULTS"] or "Restore Defaults",
+        func = function()
+            ns.DB:ResetFarmDetailMetrics()
+            FarmDetailWindow:Refresh()
+        end,
+    })
+
+    ns.Menu:Open(anchorBtn, items, true, pal)
+end
 
 local function IsRunMaxLevel(run, isPending)
     local maxLvl = (Compat and Compat.GetMaxPlayerLevel and Compat.GetMaxPlayerLevel()) or 60
@@ -202,11 +352,20 @@ local function EnsureFrame()
     local pal = Theme:GetModulePalette("blue")
 
     local frame = CreateFrame("Frame", "BananaFarmFarmDetailFrame", UIParent)
-    frame:SetSize(math.max(cfg.width or 320, 320), 260)
+    frame:SetSize(math.max(MIN_WIDTH, math.min(MAX_WIDTH, cfg.width or DEFAULT_WIDTH)), cfg.height or 250)
     frame:SetPoint(cfg.point or "CENTER", UIParent, cfg.relativePoint or "CENTER", cfg.xOfs or 280, cfg.yOfs or 80)
     frame:SetFrameStrata("HIGH")
     frame:SetToplevel(true)
     frame:SetMovable(true)
+    frame:SetResizable(true)
+    if type(frame.SetResizeBounds) == "function" then
+        frame:SetResizeBounds(MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
+    elseif type(frame.SetMinResize) == "function" then
+        frame:SetMinResize(MIN_WIDTH, MIN_HEIGHT)
+        if type(frame.SetMaxResize) == "function" then
+            frame:SetMaxResize(MAX_WIDTH, MAX_HEIGHT)
+        end
+    end
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
     frame:RegisterForDrag("LeftButton")
@@ -223,6 +382,11 @@ local function EnsureFrame()
         local point, _, relativePoint, xOfs, yOfs = self:GetPoint()
         if point then
             ns.DB:SaveFarmDetailWindowPosition(point, relativePoint, xOfs, yOfs)
+        end
+    end)
+    frame:SetScript("OnSizeChanged", function()
+        if FarmDetailWindow._isResizing then
+            FarmDetailWindow:Refresh()
         end
     end)
 
@@ -256,10 +420,24 @@ local function EnsureFrame()
     lockBtn:SetPoint("RIGHT", minBtn, "LEFT", -2, 0)
     frame.lockBtn = lockBtn
 
+    -- Compact 3-bar stats selector button (opens dropdown to choose up to 6 stats)
+    local statsBtn = CreateHeaderIconButton(frame, 18, "", "FARM_DETAIL_TIP_STATS", pal.accentBright, nil)
+    statsBtn:SetPoint("RIGHT", lockBtn, "LEFT", -2, 0)
+    local barColor = pal.accentBright
+    for _, yOff in ipairs({ 3, 0, -3 }) do
+        local bar = Theme:CreateSolidTexture(statsBtn, "OVERLAY", barColor[1], barColor[2], barColor[3], 0.90)
+        bar:SetSize(10, 1)
+        bar:SetPoint("CENTER", statsBtn, "CENTER", 0, yOff)
+    end
+    statsBtn:SetScript("OnClick", function(self)
+        OpenStatsMenu(self)
+    end)
+    frame.statsBtn = statsBtn
+
     local timerText = frame:CreateFontString(nil, "OVERLAY")
     Theme:ApplyFont(timerText, 1.00, 0.84, 0.30, 12)
     Theme:SetSingleLine(timerText)
-    timerText:SetPoint("RIGHT", lockBtn, "LEFT", -6, 0)
+    timerText:SetPoint("RIGHT", statsBtn, "LEFT", -5, 0)
     timerText:SetText("00:00")
     frame.timerText = timerText
 
@@ -296,12 +474,11 @@ local function EnsureFrame()
     metricsBox:SetHeight(METRIC_ROW_H * 3)
     frame.metricsBox = metricsBox
 
-    frame.cellXP = CreateMetricCell(metricsBox)
-    frame.cellXPH = CreateMetricCell(metricsBox)
-    frame.cellGold = CreateMetricCell(metricsBox)
-    frame.cellGPH = CreateMetricCell(metricsBox)
-    frame.cellMobs = CreateMetricCell(metricsBox)
-    frame.cellLootCount = CreateMetricCell(metricsBox)
+    frame.metricCells = {}
+    for i = 1, MAX_DISPLAY_METRICS do
+        frame.metricCells[i] = CreateMetricCell(metricsBox)
+        frame.metricCells[i]:Hide()
+    end
 
     -- =========================================================================
     -- Loot Section
@@ -322,19 +499,55 @@ local function EnsureFrame()
     frame.lootTitle = lootTitle
 
     local priceToggleBtn = CreateFrame("Button", nil, lootHeader)
-    priceToggleBtn:SetSize(64, 15)
+    priceToggleBtn:SetSize(58, 16)
     priceToggleBtn:SetPoint("RIGHT", lootHeader, "RIGHT", 0, -2)
     priceToggleBtn:RegisterForClicks("LeftButtonUp")
-    local ptBg = Theme:CreateSolidTexture(priceToggleBtn, "BACKGROUND", pal.accent[1], pal.accent[2], pal.accent[3], 0.16)
-    ptBg:SetAllPoints(priceToggleBtn)
+    Theme:ApplyCardStyle(priceToggleBtn, 0.78, 0.55, pal.accent, pal.cardBg)
+    local ptHover = Theme:CreateSolidTexture(priceToggleBtn, "HIGHLIGHT", 1, 1, 1, 0.14)
+    ptHover:SetAllPoints(priceToggleBtn)
     local ptTxt = priceToggleBtn:CreateFontString(nil, "OVERLAY")
     Theme:ApplyFont(ptTxt, 1.00, 0.84, 0.30, 9)
     Theme:SetSingleLine(ptTxt)
     ptTxt:SetPoint("CENTER", priceToggleBtn, "CENTER", 0, 0)
     priceToggleBtn._text = ptTxt
-    priceToggleBtn:SetScript("OnClick", function()
+    priceToggleBtn:SetScript("OnEnter", function(self)
+        if GameTooltip then
+            local pm = (ns.FarmSessions and ns.FarmSessions:GetPriceMode()) or "auto"
+            local modeLabel = (pm == "vendor")
+                and (ns.L["FARM_PRICE_VENDOR_SHORT"] or "Vendor")
+                or (ns.L["FARM_PRICE_AH_SHORT"] or "AH")
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(
+                string.format(
+                    ns.L["FARM_DETAIL_TIP_PRICE_TOGGLE_FMT"] or "Price Mode: %s\nClick to switch between AH and Vendor prices.",
+                    modeLabel
+                ),
+                1, 0.92, 0.65, 1, true
+            )
+            GameTooltip:Show()
+        end
+    end)
+    priceToggleBtn:SetScript("OnLeave", function()
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    priceToggleBtn:SetScript("OnClick", function(self)
         if ns.FarmSessions then
             ns.FarmSessions:TogglePriceMode()
+        end
+        if GameTooltip and GameTooltip:IsOwned(self) then
+            local pm = (ns.FarmSessions and ns.FarmSessions:GetPriceMode()) or "auto"
+            local modeLabel = (pm == "vendor")
+                and (ns.L["FARM_PRICE_VENDOR_SHORT"] or "Vendor")
+                or (ns.L["FARM_PRICE_AH_SHORT"] or "AH")
+            GameTooltip:SetText(
+                string.format(
+                    ns.L["FARM_DETAIL_TIP_PRICE_TOGGLE_FMT"] or "Price Mode: %s\nClick to switch between AH and Vendor prices.",
+                    modeLabel
+                ),
+                1, 0.92, 0.65, 1, true
+            )
         end
     end)
     frame.priceToggleBtn = priceToggleBtn
@@ -359,7 +572,7 @@ local function EnsureFrame()
     frame.emptyLoot = emptyLoot
 
     frame.lootRows = {}
-    for i = 1, MAX_LOOT_ROWS do
+    for i = 1, MAX_LOOT_ROWS_POOL do
         local row = CreateFrame("Frame", nil, lootBox)
         row:SetHeight(LOOT_ROW_H)
         row:SetPoint("TOPLEFT", lootBox, "TOPLEFT", 0, -((i - 1) * LOOT_ROW_H))
@@ -426,8 +639,8 @@ local function EnsureFrame()
     -- =========================================================================
     local footer = CreateFrame("Frame", nil, frame)
     footer:SetHeight(FOOTER_H)
-    footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD_X, 6)
-    footer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD_X, 6)
+    footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD_X, FOOTER_BOTTOM_PAD)
+    footer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD_X, FOOTER_BOTTOM_PAD)
     frame.footer = footer
 
     local footerDiv = Theme:CreateSolidTexture(footer, "ARTWORK", pal.accent[1], pal.accent[2], pal.accent[3], 0.25)
@@ -435,17 +648,86 @@ local function EnsureFrame()
     footerDiv:SetPoint("TOPLEFT", footer, "TOPLEFT", 0, 2)
     footerDiv:SetPoint("TOPRIGHT", footer, "TOPRIGHT", 0, 2)
 
-    local primaryBtn = CreateActionButton(footer, 138, 22, Theme.COLORS.ACCENT_GREEN, function()
+    local primaryBtn = CreateActionButton(footer, 110, 22, Theme.COLORS.ACCENT_GREEN, function()
         FarmDetailWindow:OnPrimaryAction()
     end)
     primaryBtn:SetPoint("LEFT", footer, "LEFT", 0, -2)
     frame.primaryBtn = primaryBtn
 
-    local secondaryBtn = CreateActionButton(footer, 138, 22, Theme.COLORS.GOLD_YELLOW, function()
+    local secondaryBtn = CreateActionButton(footer, 110, 22, Theme.COLORS.GOLD_YELLOW, function()
         FarmDetailWindow:OnSecondaryAction()
     end)
     secondaryBtn:SetPoint("RIGHT", footer, "RIGHT", 0, -2)
     frame.secondaryBtn = secondaryBtn
+
+    -- =========================================================================
+    -- Bottom-Right Resize Grip (drag to resize, double-click to reset)
+    -- =========================================================================
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(14, 14)
+    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+    grip:SetFrameLevel(frame:GetFrameLevel() + 6)
+    grip:EnableMouse(true)
+
+    local gripColor = pal.accentBright or Theme.COLORS.HEADER_BLUE_TEXT
+    local dots = {
+        { -2, 2 }, { -6, 2 }, { -10, 2 },
+        { -2, 6 }, { -6, 6 },
+        { -2, 10 },
+    }
+    grip.dots = {}
+    for _, pos in ipairs(dots) do
+        local px = Theme:CreateSolidTexture(grip, "OVERLAY", gripColor[1], gripColor[2], gripColor[3], 0.72)
+        px:SetSize(2, 2)
+        px:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", pos[1], pos[2])
+        table.insert(grip.dots, px)
+    end
+
+    grip:SetScript("OnEnter", function(self)
+        for _, px in ipairs(self.dots) do
+            Theme:SetSolidColor(px, 1, 1, 1, 1)
+        end
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetText(ns.L["FARM_TOOLTIP_RESIZE"] or "Drag to resize (double-click to reset)", 0.85, 0.92, 1.00)
+            GameTooltip:Show()
+        end
+    end)
+    grip:SetScript("OnLeave", function(self)
+        for _, px in ipairs(self.dots) do
+            Theme:SetSolidColor(px, gripColor[1], gripColor[2], gripColor[3], 0.72)
+        end
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    grip:SetScript("OnMouseDown", function(_, mouseBtn)
+        if mouseBtn == "LeftButton" and not ns.DB:GetFarmDetailConfig().locked then
+            FarmDetailWindow._isResizing = true
+            frame:StartSizing("BOTTOMRIGHT")
+        end
+    end)
+    grip:SetScript("OnMouseUp", function(_, mouseBtn)
+        if mouseBtn == "LeftButton" and FarmDetailWindow._isResizing then
+            FarmDetailWindow._isResizing = false
+            frame:StopMovingOrSizing()
+            ns.DB:SaveFarmDetailWindowSize(frame:GetWidth(), frame:GetHeight())
+            local point, _, relativePoint, xOfs, yOfs = frame:GetPoint()
+            if point then
+                ns.DB:SaveFarmDetailWindowPosition(point, relativePoint, xOfs, yOfs)
+            end
+            FarmDetailWindow:Refresh()
+        end
+    end)
+    grip:SetScript("OnDoubleClick", function(_, mouseBtn)
+        if mouseBtn == "LeftButton" and not ns.DB:GetFarmDetailConfig().locked then
+            FarmDetailWindow._isResizing = false
+            ns.DB:ResetFarmDetailWindowSize()
+            frame:SetWidth(DEFAULT_WIDTH)
+            FarmDetailWindow:Refresh()
+        end
+    end)
+    frame.resizeGrip = grip
 
     FarmDetailWindow.frame = frame
     return frame
@@ -610,9 +892,25 @@ function FarmDetailWindow:Refresh()
 
     frame.lockBtn._label:SetText(cfg.locked and "L" or "U")
     frame.lockBtn._label:SetTextColor(cfg.locked and 1.0 or 0.72, cfg.locked and 0.78 or 0.78, cfg.locked and 0.30 or 0.85)
+    if frame.resizeGrip then
+        if cfg.locked then
+            frame.resizeGrip:Hide()
+        else
+            frame.resizeGrip:Show()
+        end
+    end
 
     local priceMode = (ns.FarmSessions and ns.FarmSessions:GetPriceMode()) or "auto"
-    frame.priceToggleBtn._text:SetText(priceMode == "vendor" and L["FARM_PRICE_VENDOR_SHORT"] or L["FARM_PRICE_AH_SHORT"])
+    local isVendorMode = (priceMode == "vendor")
+    frame.priceToggleBtn._text:SetText(isVendorMode and L["FARM_PRICE_VENDOR_SHORT"] or L["FARM_PRICE_AH_SHORT"])
+    local ptPal = Theme:GetModulePalette("blue")
+    if isVendorMode then
+        Theme:ApplyCardStyle(frame.priceToggleBtn, 0.80, 0.65, Theme.COLORS.GOLD_YELLOW, ptPal.cardBg)
+        frame.priceToggleBtn._text:SetTextColor(0.96, 0.84, 0.45)
+    else
+        Theme:ApplyCardStyle(frame.priceToggleBtn, 0.80, 0.65, ptPal.accent, ptPal.cardBg)
+        frame.priceToggleBtn._text:SetTextColor(0.55, 0.86, 1.00)
+    end
 
     if mode == "empty" then
         frame:Hide()
@@ -656,68 +954,89 @@ function FarmDetailWindow:Refresh()
         end
     end
 
-    -- Metrics Layout (2 columns; omit XP row if max level)
+    -- Metrics Layout (2 columns, user-customizable up to 6 stats)
     local halfW = math.floor((frame:GetWidth() - (PAD_X * 2) - 8) / 2)
-    local rowIndex = 0
 
-    local function PlacePair(leftCell, rightCell)
-        local yOff = -(rowIndex * METRIC_ROW_H)
-        leftCell:ClearAllPoints()
-        leftCell:SetSize(halfW, METRIC_ROW_H)
-        leftCell:SetPoint("TOPLEFT", frame.metricsBox, "TOPLEFT", 0, yOff)
-        leftCell:Show()
-
-        rightCell:ClearAllPoints()
-        rightCell:SetSize(halfW, METRIC_ROW_H)
-        rightCell:SetPoint("TOPRIGHT", frame.metricsBox, "TOPRIGHT", 0, yOff)
-        rightCell:Show()
-        rowIndex = rowIndex + 1
-    end
-
+    local elapsed = (run and ns.FarmSessions) and ns.FarmSessions:GetRunElapsed(run) or 0
+    local hours = elapsed / 3600
     local xpGained = (run and run.xpGained) or 0
     local xph, gph = 0, 0
     local goldTotal = 0
+    local liquidEarned = (run and run.liquidEarned) or 0
+    local lootAhCopper = (run and run.lootAhCopper) or 0
+    local lootVendorCopper = (run and run.lootVendorCopper) or 0
+    local lootActiveCopper = isVendorMode and lootVendorCopper or lootAhCopper
     local mobsKilled = (run and run.mobsKilled) or 0
     local lootCount = (run and run.lootCount) or 0
+    local uniqueItems = 0
+    if run and type(run.lootItems) == "table" then
+        for _ in pairs(run.lootItems) do
+            uniqueItems = uniqueItems + 1
+        end
+    end
     if run and ns.FarmSessions then
         xph, gph = ns.FarmSessions:GetRunRates(run, priceMode)
         goldTotal = ns.FarmSessions:GetRunGoldTotal(run, priceMode)
     end
 
-    if hideXP then
-        frame.cellXP:Hide()
-        frame.cellXPH:Hide()
-    else
-        frame.cellXP.label:SetText(L["FARM_DETAIL_METRIC_XP"])
-        frame.cellXP.value:SetText(Format.Number(xpGained))
-        frame.cellXP.value:SetTextColor(0.42, 0.95, 0.55)
+    local ctx = {
+        xpGained = xpGained,
+        xph = xph,
+        goldTotal = goldTotal,
+        gph = gph,
+        liquidEarned = liquidEarned,
+        lootActiveCopper = lootActiveCopper,
+        lootAhCopper = lootAhCopper,
+        lootVendorCopper = lootVendorCopper,
+        mobsKilled = mobsKilled,
+        mobsPerHour = (elapsed >= 1) and (mobsKilled / hours) or 0,
+        goldPerMob = (mobsKilled > 0) and (goldTotal / mobsKilled) or 0,
+        xpPerMob = (mobsKilled > 0) and (xpGained / mobsKilled) or 0,
+        lootCount = lootCount,
+        uniqueItems = uniqueItems,
+    }
 
-        frame.cellXPH.label:SetText(L["FARM_DETAIL_METRIC_XPH"])
-        frame.cellXPH.value:SetText(Format.Number(math.floor(xph + 0.5)) .. "/h")
-        frame.cellXPH.value:SetTextColor(0.70, 0.96, 0.78)
-        PlacePair(frame.cellXP, frame.cellXPH)
+    local selectedKeys = ns.DB:GetFarmDetailMetrics()
+    local activeDefs = {}
+    for _, key in ipairs(selectedKeys) do
+        local def = METRIC_DEFS_BY_KEY[key]
+        if def then
+            -- Auto-hide default XP metrics at max level only if user hasn't explicitly customized stats
+            if not (not cfg.metricsCustomized and hideXP and (key == "xp" or key == "xph")) then
+                table.insert(activeDefs, def)
+                if #activeDefs >= MAX_DISPLAY_METRICS then
+                    break
+                end
+            end
+        end
     end
 
-    frame.cellGold.label:SetText(L["FARM_DETAIL_METRIC_GOLD"])
-    frame.cellGold.value:SetText(Format.Money(goldTotal))
-    frame.cellGold.value:SetTextColor(1.00, 0.84, 0.30)
+    for i = 1, MAX_DISPLAY_METRICS do
+        local cell = frame.metricCells[i]
+        local def = activeDefs[i]
+        if def then
+            local col = (i - 1) % 2
+            local rIdx = math.floor((i - 1) / 2)
+            local yOff = -(rIdx * METRIC_ROW_H)
+            cell:ClearAllPoints()
+            cell:SetSize(halfW, METRIC_ROW_H)
+            if col == 0 then
+                cell:SetPoint("TOPLEFT", frame.metricsBox, "TOPLEFT", 0, yOff)
+            else
+                cell:SetPoint("TOPRIGHT", frame.metricsBox, "TOPRIGHT", 0, yOff)
+            end
+            cell.label:SetText(L[def.labelKey] or def.key)
+            cell.value:SetText(def.format(ctx))
+            cell.value:SetTextColor(def.color[1], def.color[2], def.color[3])
+            cell:Show()
+        else
+            cell:Hide()
+        end
+    end
 
-    frame.cellGPH.label:SetText(L["FARM_DETAIL_METRIC_GPH"])
-    frame.cellGPH.value:SetText(Format.Money(math.floor(gph + 0.5)) .. "/h")
-    frame.cellGPH.value:SetTextColor(1.00, 0.90, 0.52)
-    PlacePair(frame.cellGold, frame.cellGPH)
-
-    frame.cellMobs.label:SetText(L["FARM_DETAIL_METRIC_MOBS"])
-    frame.cellMobs.value:SetText(Format.Number(mobsKilled))
-    frame.cellMobs.value:SetTextColor(0.92, 0.72, 0.45)
-
-    frame.cellLootCount.label:SetText(L["FARM_DETAIL_METRIC_ITEMS"])
-    frame.cellLootCount.value:SetText(Format.Number(lootCount))
-    frame.cellLootCount.value:SetTextColor(0.75, 0.85, 0.98)
-    PlacePair(frame.cellMobs, frame.cellLootCount)
-
+    local rowIndex = math.ceil(#activeDefs / 2)
     local metricsH = rowIndex * METRIC_ROW_H
-    frame.metricsBox:SetHeight(metricsH)
+    frame.metricsBox:SetHeight(math.max(1, metricsH))
 
     -- Loot Items List
     local sortedLoot = {}
@@ -741,15 +1060,26 @@ function FarmDetailWindow:Refresh()
     frame.lootHeader:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD_X, lootTop)
     frame.lootTitle:SetText(string.format("%s (%d)", L["FARM_DETAIL_SECTION_LOOT"], #sortedLoot))
 
-    local visibleRows = math.max(1, math.min(MAX_LOOT_ROWS, #sortedLoot))
-    local lootBoxH = (#sortedLoot == 0) and 26 or (visibleRows * LOOT_ROW_H + 4)
+    local fixedChromeH = HEADER_H + STATUS_H + 10 + metricsH + SECTION_HEADER_H + FOOTER_H + FOOTER_BOTTOM_PAD + 8
+    local useCustomHeight = (self._isResizing or cfg.height ~= nil)
+    local visibleRowCap = DEFAULT_MAX_LOOT_ROWS
+    local lootBoxH
+    if useCustomHeight then
+        local currentH = self._isResizing and frame:GetHeight() or cfg.height
+        local availLootH = math.max(26, currentH - fixedChromeH)
+        visibleRowCap = math.max(1, math.min(MAX_LOOT_ROWS_POOL, math.floor((availLootH - 4) / LOOT_ROW_H)))
+        lootBoxH = availLootH
+    else
+        local visibleRows = math.max(1, math.min(DEFAULT_MAX_LOOT_ROWS, #sortedLoot))
+        lootBoxH = (#sortedLoot == 0) and 26 or (visibleRows * LOOT_ROW_H + 4)
+    end
 
     frame.lootBox:ClearAllPoints()
     frame.lootBox:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD_X, lootTop - SECTION_HEADER_H)
     frame.lootBox:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD_X, lootTop - SECTION_HEADER_H)
     frame.lootBox:SetHeight(lootBoxH)
 
-    local maxScroll = math.max(0, #sortedLoot - MAX_LOOT_ROWS)
+    local maxScroll = math.max(0, #sortedLoot - visibleRowCap)
     if self.lootScrollOffset > maxScroll then
         self.lootScrollOffset = maxScroll
     end
@@ -757,22 +1087,27 @@ function FarmDetailWindow:Refresh()
     if #sortedLoot == 0 then
         frame.emptyLoot:SetText(L["FARM_DETAIL_NO_LOOT"])
         frame.emptyLoot:Show()
-        for i = 1, MAX_LOOT_ROWS do
+        for i = 1, MAX_LOOT_ROWS_POOL do
             frame.lootRows[i]:Hide()
         end
     else
         frame.emptyLoot:Hide()
-        for i = 1, MAX_LOOT_ROWS do
+        for i = 1, MAX_LOOT_ROWS_POOL do
             local row = frame.lootRows[i]
-            local item = sortedLoot[i + self.lootScrollOffset]
+            local item = (i <= visibleRowCap) and sortedLoot[i + self.lootScrollOffset] or nil
             if item then
                 local qCol = QUALITY_COLORS[item.quality or 1] or QUALITY_COLORS[1]
                 row.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                 row.nameText:SetText(item.name or "Item")
                 row.nameText:SetTextColor(qCol[1], qCol[2], qCol[3])
                 row.qtyText:SetText("x" .. tostring(item.qty or 1))
-                local valCopper = (priceMode == "vendor") and (item.totalVendor or 0) or (item.totalAh or 0)
+                local valCopper = isVendorMode and (item.totalVendor or 0) or (item.totalAh or 0)
                 row.valText:SetText(Format.Money(valCopper))
+                if isVendorMode then
+                    row.valText:SetTextColor(0.90, 0.85, 0.72)
+                else
+                    row.valText:SetTextColor(1.00, 0.84, 0.30)
+                end
                 row.itemLink = item.itemLink
                 row:Show()
             else
@@ -809,7 +1144,11 @@ function FarmDetailWindow:Refresh()
         frame.secondaryBtn._text:SetText(L["FARM_DETAIL_BTN_ALL_FARMS"])
     end
 
-    -- Auto-fit total frame height
-    local totalH = HEADER_H + STATUS_H + 10 + metricsH + SECTION_HEADER_H + lootBoxH + FOOTER_H + 14
-    frame:SetHeight(totalH)
+    -- Auto-fit total frame height unless user manually resized
+    if not useCustomHeight then
+        local totalH = fixedChromeH + lootBoxH
+        frame:SetHeight(totalH)
+    elseif not self._isResizing and cfg.height then
+        frame:SetHeight(cfg.height)
+    end
 end

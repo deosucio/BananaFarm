@@ -551,10 +551,85 @@ function DB:GetFarmDetailConfig()
     if cfg.locked == nil then
         cfg.locked = false
     end
-    if type(cfg.width) ~= "number" or cfg.width < 280 or cfg.width > 440 then
-        cfg.width = 320
+    if not cfg.userResized and cfg.width == 320 then
+        cfg.width = 250
+    end
+    if type(cfg.width) ~= "number" or cfg.width < 220 or cfg.width > 440 then
+        cfg.width = 250
+    end
+    if cfg.height ~= nil and (type(cfg.height) ~= "number" or cfg.height < 210 or cfg.height > 560) then
+        cfg.height = nil
     end
     return cfg
+end
+
+function DB:SaveFarmDetailWindowSize(width, height)
+    local cfg = self:GetFarmDetailConfig()
+    if type(width) == "number" then
+        cfg.width = math.max(220, math.min(440, math.floor(width + 0.5)))
+    end
+    if type(height) == "number" then
+        cfg.height = math.max(210, math.min(560, math.floor(height + 0.5)))
+    end
+    cfg.userResized = true
+end
+
+function DB:ResetFarmDetailWindowSize()
+    local cfg = self:GetFarmDetailConfig()
+    cfg.width = 250
+    cfg.height = nil
+    cfg.userResized = false
+end
+
+local DEFAULT_FARM_DETAIL_METRICS = { "xp", "xph", "goldTotal", "gph", "mobs", "items" }
+local MAX_FARM_DETAIL_METRICS = 6
+
+function DB:GetFarmDetailMetrics()
+    local cfg = self:GetFarmDetailConfig()
+    if type(cfg.selectedMetrics) ~= "table" then
+        cfg.selectedMetrics = {}
+        for _, k in ipairs(DEFAULT_FARM_DETAIL_METRICS) do
+            table.insert(cfg.selectedMetrics, k)
+        end
+    end
+    return cfg.selectedMetrics
+end
+
+function DB:IsFarmDetailMetricSelected(key)
+    local list = self:GetFarmDetailMetrics()
+    for _, k in ipairs(list) do
+        if k == key then
+            return true
+        end
+    end
+    return false
+end
+
+function DB:ToggleFarmDetailMetric(key)
+    local cfg = self:GetFarmDetailConfig()
+    local list = self:GetFarmDetailMetrics()
+    for i, k in ipairs(list) do
+        if k == key then
+            table.remove(list, i)
+            cfg.metricsCustomized = true
+            return true, true
+        end
+    end
+    if #list >= MAX_FARM_DETAIL_METRICS then
+        return false, false
+    end
+    table.insert(list, key)
+    cfg.metricsCustomized = true
+    return true, true
+end
+
+function DB:ResetFarmDetailMetrics()
+    local cfg = self:GetFarmDetailConfig()
+    cfg.selectedMetrics = {}
+    for _, k in ipairs(DEFAULT_FARM_DETAIL_METRICS) do
+        table.insert(cfg.selectedMetrics, k)
+    end
+    cfg.metricsCustomized = false
 end
 
 function DB:IsAutoOpenDungeonFarmEnabled()

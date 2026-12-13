@@ -1,5 +1,13 @@
 =======
 
+v1.3.0 — Customizable & Resizable Active Farm Detail HUD
++ Customizable Farm Detail Stats Menu: Added a compact dropdown menu in the Farm Detail HUD header allowing you to choose up to 6 preferred stats from 14 live-tracked metrics (XP Gained, XP/Hour, Gold + Loot, Gold/Hour, Liquid Gold, Loot Value, Loot AH, Loot Vendor, Enemies Slain, Kills/Hour, Gold/Kill, XP/Kill, Items Looted, and Unique Items), with persistent storage and Restore Defaults.
++ Resizable & Compact Farm Detail HUD: Reduced the default width to a cleaner 250px layout and added a bottom-right resize grip so you can freely adjust width and height (automatically showing more loot rows when taller, or double-click to reset to default).
+* Interactive AH / Vendor Price Toggle: Enhanced the AH / Vendor toggle button on the Looted Items header with border styling, mode colors, hover feedback, and tooltip to instantly switch both loot item valuations and session gold totals between AH and Vendor prices.
+
+
+=======
+
 v1.2.1 — Toggleable Level-Up Chat Announcements & Compact Options Dropdown
 + Level-Up Chat Announce Toggles: Added independent "Announce Level-Up in Guild" and "Announce Level-Up in Party" options in the Experience (XP) Options tab and XP card context menu, allowing you to disable guild and/or party level-up chat posts while keeping the level-up toast and history intact.
 * Compact Minimized Indicator Selector: Replaced the tall multi-row radio grid for "Minimized Indicator" with a single-line themed dropdown selector in both the Experience (XP) and Gold options tabs.
