@@ -551,6 +551,9 @@ function DB:GetFarmDetailConfig()
     if cfg.locked == nil then
         cfg.locked = false
     end
+    if cfg.minimized == nil then
+        cfg.minimized = false
+    end
     if not cfg.userResized and cfg.width == 320 then
         cfg.width = 250
     end

@@ -440,7 +440,8 @@ ns:RegisterLocale("enUS", {
     FARM_DETAIL_BTN_DISCARD = "Discard",
     FARM_DETAIL_BTN_FINISH_SAVE = "Finish & Save",
     FARM_DETAIL_BTN_ALL_FARMS = "All Farms",
-    FARM_DETAIL_TIP_MINIMIZE = "Minimize to Main Panel",
+    FARM_DETAIL_TIP_MINIMIZE = "Minimize Window",
+    FARM_DETAIL_TIP_MAXIMIZE = "Maximize Window",
     FARM_DETAIL_TIP_CLOSE = "Close Window",
     FARM_DETAIL_TIP_LOCK = "Lock / Unlock Window",
 

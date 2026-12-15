@@ -268,6 +268,9 @@ local function CreateRowWidget(parent, index)
                     ns.FarmSessions:PauseActive()
                 else
                     ns.FarmSessions:ResumeRun(r.id)
+                    if ns.FarmDetailWindow then
+                        ns.FarmDetailWindow:OpenRun(r.id)
+                    end
                 end
             end)
             actionBtn:SetPoint("LEFT", row, "LEFT", cellX + 2, 0)
@@ -664,10 +667,13 @@ local function EnsureFrame()
         end
         local nameText = nameBox:GetText() or ""
         local zoneText = zoneBox:GetText() or ""
-        ns.FarmSessions:CreateAndStart(nameText, zoneText)
+        local run = ns.FarmSessions:CreateAndStart(nameText, zoneText)
         nameBox:SetText("")
         nameBox:ClearFocus()
         zoneBox:ClearFocus()
+        if run and ns.FarmDetailWindow then
+            ns.FarmDetailWindow:OpenRun(run.id)
+        end
     end
 
     nameBox:SetScript("OnEnterPressed", TriggerCreateFarm)
@@ -711,6 +717,9 @@ local function EnsureFrame()
             ns.FarmSessions:PauseActive()
         elseif state == "paused" and run then
             ns.FarmSessions:ResumeRun(run.id)
+            if ns.FarmDetailWindow then
+                ns.FarmDetailWindow:OpenRun(run.id)
+            end
         end
     end)
     pauseResumeActiveBtn:SetPoint("RIGHT", finishActiveBtn, "LEFT", -6, 0)

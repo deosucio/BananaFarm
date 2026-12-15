@@ -3,6 +3,16 @@ local _, ns = ...
 local Format = ns.Format
 local Price = ns.Price
 
+local function Readable(val)
+    if ns.Compat and ns.Compat.Readable then
+        return ns.Compat.Readable(val)
+    end
+    if val == nil or (type(issecretvalue) == "function" and issecretvalue(val) == true) then
+        return nil
+    end
+    return val
+end
+
 local POPUP_KEY = "XPTRACKERFOREVER_SET_GOLD_GOAL"
 
 local function BuildLootPattern(template, isMultiple)
@@ -35,6 +45,7 @@ RegisterLootPattern(singleLootPatterns, LOOT_ITEM_SELF, false)
 RegisterLootPattern(singleLootPatterns, LOOT_ITEM_PUSHED_SELF, false)
 
 local function ParseSelfLootMessage(msg)
+    msg = Readable(msg)
     if type(msg) ~= "string" or not msg:find("|Hitem:", 1, true) then
         return nil, nil
     end

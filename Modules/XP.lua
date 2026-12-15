@@ -2,6 +2,31 @@ local _, ns = ...
 
 local Format = ns.Format
 
+local function Readable(val)
+    if ns.Compat and ns.Compat.Readable then
+        return ns.Compat.Readable(val)
+    end
+    if val == nil or (type(issecretvalue) == "function" and issecretvalue(val) == true) then
+        return nil
+    end
+    return val
+end
+
+local function SafeUnitGUID(unit)
+    if ns.Compat and ns.Compat.SafeUnitGUID then
+        return ns.Compat.SafeUnitGUID(unit)
+    end
+    if type(UnitGUID) ~= "function" or not unit then
+        return nil
+    end
+    local ok, g = pcall(UnitGUID, unit)
+    g = ok and Readable(g) or nil
+    if type(g) == "string" and g ~= "" then
+        return g
+    end
+    return nil
+end
+
 -- Build localized Blizzard combat-log pattern to capture mob kill XP (ignores quest/exploration XP)
 local function BuildMobXPPattern()
     local template = COMBATLOG_XPGAIN_FIRSTPERSON
@@ -31,6 +56,7 @@ local moneySilverPat = BuildMoneyPattern(SILVER_AMOUNT)
 local moneyCopperPat = BuildMoneyPattern(COPPER_AMOUNT)
 
 local function ParseMoneyMessageCopper(msg)
+    msg = Readable(msg)
     if type(msg) ~= "string" then
         return 0
     end
@@ -1084,20 +1110,21 @@ function XPModule:RecordEnemyKill()
 end
 
 function XPModule:UNIT_HEALTH(unit)
+    unit = Readable(unit)
     if unit ~= "target" then
         return
     end
-    if not UnitExists("target") or not UnitIsDead("target") then
+    if not Readable(UnitExists("target")) or not Readable(UnitIsDead("target")) then
         return
     end
-    if UnitIsPlayer("target") or not UnitCanAttack("player", "target") then
+    if Readable(UnitIsPlayer("target")) or not Readable(UnitCanAttack("player", "target")) then
         return
     end
-    if type(UnitIsTapDenied) == "function" and UnitIsTapDenied("target") then
+    if type(UnitIsTapDenied) == "function" and Readable(UnitIsTapDenied("target")) then
         return
     end
 
-    local guid = (type(UnitGUID) == "function" and UnitGUID("target")) or nil
+    local guid = SafeUnitGUID("target")
     if not guid or self.countedDeadGUIDs[guid] then
         return
     end
@@ -1119,7 +1146,8 @@ function XPModule:UNIT_HEALTH(unit)
 end
 
 function XPModule:CHAT_MSG_COMBAT_XP_GAIN(msg)
-    if not msg then
+    msg = Readable(msg)
+    if type(msg) ~= "string" then
         return
     end
     if ns.XPTooltip and ns.XPTooltip.RecordCombatXPGain then

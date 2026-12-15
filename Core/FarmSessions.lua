@@ -3,6 +3,16 @@ local _, ns = ...
 local Price = ns.Price
 local Compat = ns.Compat
 
+local function Readable(val)
+    if Compat and Compat.Readable then
+        return Compat.Readable(val)
+    end
+    if val == nil or (type(issecretvalue) == "function" and issecretvalue(val) == true) then
+        return nil
+    end
+    return val
+end
+
 local FarmSessions = {
     initialized = false,
     segmentStart = nil,
@@ -48,7 +58,7 @@ RegisterLootPattern(singleLootPatterns, LOOT_ITEM_SELF, false)
 RegisterLootPattern(singleLootPatterns, LOOT_ITEM_PUSHED_SELF, false)
 
 local function ParseSelfLootMessage(msg)
-    msg = (Compat and Compat.Readable and Compat.Readable(msg)) or msg
+    msg = Readable(msg)
     if type(msg) ~= "string" or not msg:find("|Hitem:", 1, true) then
         return nil, nil
     end
@@ -720,7 +730,7 @@ function FarmSessions:RecordMobKill(destGUID)
         return
     end
 
-    destGUID = Compat and Compat.Readable and Compat.Readable(destGUID) or destGUID
+    destGUID = Readable(destGUID)
     if type(destGUID) ~= "string" or destGUID == "" then
         return
     end
@@ -747,28 +757,21 @@ function FarmSessions:RecordMobKill(destGUID)
 end
 
 function FarmSessions:OnUnitHealth(unit)
+    unit = Readable(unit)
     if unit ~= "target" or not self:IsRunning() then
         return
     end
-    local r = Compat and Compat.Readable
-    local exists = r and r(UnitExists("target")) or UnitExists("target")
-    if not exists then
+    if not Readable(UnitExists("target")) then
         return
     end
-    local isPlayer = r and r(UnitIsPlayer("target")) or UnitIsPlayer("target")
-    if isPlayer then
+    if Readable(UnitIsPlayer("target")) then
         return
     end
-    local canAttack = r and r(UnitCanAttack("player", "target")) or UnitCanAttack("player", "target")
-    local isDead = r and r(UnitIsDead("target")) or UnitIsDead("target")
-    if not canAttack or not isDead then
+    if not Readable(UnitCanAttack("player", "target")) or not Readable(UnitIsDead("target")) then
         return
     end
-    if type(UnitIsTapDenied) == "function" then
-        local tapDenied = r and r(UnitIsTapDenied("target")) or UnitIsTapDenied("target")
-        if tapDenied then
-            return
-        end
+    if type(UnitIsTapDenied) == "function" and Readable(UnitIsTapDenied("target")) then
+        return
     end
     local guid = Compat and Compat.SafeUnitGUID and Compat.SafeUnitGUID("target")
     if guid then
@@ -784,7 +787,7 @@ function FarmSessions:OnCombatXPGain(msg)
     if not run then
         return
     end
-    msg = Compat and Compat.Readable and Compat.Readable(msg) or msg
+    msg = Readable(msg)
     if type(msg) ~= "string" or msg == "" then
         return
     end
@@ -801,12 +804,11 @@ function FarmSessions:CheckDungeonAutoOpen()
         return
     end
     local inInstance, instanceType = IsInInstance()
-    inInstance = Compat and Compat.Readable and Compat.Readable(inInstance) or inInstance
-    instanceType = Compat and Compat.Readable and Compat.Readable(instanceType) or instanceType
+    inInstance = Readable(inInstance)
+    instanceType = Readable(instanceType)
 
     if not inInstance or instanceType ~= "party" then
-        local isGhost = type(UnitIsDeadOrGhost) == "function" and UnitIsDeadOrGhost("player")
-        isGhost = Compat and Compat.Readable and Compat.Readable(isGhost) or isGhost
+        local isGhost = type(UnitIsDeadOrGhost) == "function" and Readable(UnitIsDeadOrGhost("player"))
         if not isGhost then
             self.lastPromptedInstanceKey = nil
         end
@@ -820,8 +822,8 @@ function FarmSessions:CheckDungeonAutoOpen()
     local instName, instID = nil, nil
     if type(GetInstanceInfo) == "function" then
         local name, _, _, _, _, _, _, id = GetInstanceInfo()
-        instName = Compat and Compat.Readable and Compat.Readable(name) or name
-        instID = Compat and Compat.Readable and Compat.Readable(id) or id
+        instName = Readable(name)
+        instID = Readable(id)
     end
     if type(instName) ~= "string" or instName == "" then
         instName = self:GetCurrentZoneInfo()

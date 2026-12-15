@@ -440,7 +440,8 @@ ns:RegisterLocale("esES", {
     FARM_DETAIL_BTN_DISCARD = "Descartar",
     FARM_DETAIL_BTN_FINISH_SAVE = "Finalizar y Guardar",
     FARM_DETAIL_BTN_ALL_FARMS = "Ver Farmeos",
-    FARM_DETAIL_TIP_MINIMIZE = "Minimizar al panel principal",
+    FARM_DETAIL_TIP_MINIMIZE = "Minimizar ventana",
+    FARM_DETAIL_TIP_MAXIMIZE = "Maximizar ventana",
     FARM_DETAIL_TIP_CLOSE = "Cerrar ventana",
     FARM_DETAIL_TIP_LOCK = "Bloquear / Desbloquear ventana",
 

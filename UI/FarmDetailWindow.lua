@@ -4,6 +4,16 @@ local Theme = ns.Theme
 local Format = ns.Format
 local Compat = ns.Compat
 
+local function Readable(val)
+    if Compat and Compat.Readable then
+        return Compat.Readable(val)
+    end
+    if val == nil or (type(issecretvalue) == "function" and issecretvalue(val) == true) then
+        return nil
+    end
+    return val
+end
+
 local FarmDetailWindow = {
     frame = nil,
     viewingRunId = nil,
@@ -185,12 +195,12 @@ end
 local function IsRunMaxLevel(run, isPending)
     local maxLvl = (Compat and Compat.GetMaxPlayerLevel and Compat.GetMaxPlayerLevel()) or 60
     if isPending or not run then
-        local curLvl = (type(UnitLevel) == "function" and tonumber(Compat and Compat.Readable and Compat.Readable(UnitLevel("player")) or UnitLevel("player"))) or 1
+        local curLvl = (type(UnitLevel) == "function" and tonumber(Readable(UnitLevel("player")))) or 1
         return curLvl >= maxLvl
     end
     local runLvl = tonumber(run.levelEnd) or tonumber(run.levelStart) or 1
     if run.status == "running" or run.status == "paused" then
-        local curLvl = (type(UnitLevel) == "function" and tonumber(Compat and Compat.Readable and Compat.Readable(UnitLevel("player")) or UnitLevel("player"))) or runLvl
+        local curLvl = (type(UnitLevel) == "function" and tonumber(Readable(UnitLevel("player")))) or runLvl
         runLvl = math.max(runLvl, curLvl)
     end
     -- If the run actually gained XP, show XP even if level hit cap during the run
@@ -343,6 +353,20 @@ local function CreateMetricCell(parent)
     return cell
 end
 
+local function PreserveTopLeftAnchor(frame)
+    if not frame then
+        return
+    end
+    local left = frame:GetLeft()
+    local top = frame:GetTop()
+    local parentTop = UIParent and UIParent:GetTop()
+    if left and top and parentTop then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left, top - parentTop)
+        ns.DB:SaveFarmDetailWindowPosition("TOPLEFT", "TOPLEFT", left, top - parentTop)
+    end
+end
+
 local function EnsureFrame()
     if FarmDetailWindow.frame then
         return FarmDetailWindow.frame
@@ -379,10 +403,7 @@ local function EnsureFrame()
     end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        local point, _, relativePoint, xOfs, yOfs = self:GetPoint()
-        if point then
-            ns.DB:SaveFarmDetailWindowPosition(point, relativePoint, xOfs, yOfs)
-        end
+        PreserveTopLeftAnchor(self)
     end)
     frame:SetScript("OnSizeChanged", function()
         if FarmDetailWindow._isResizing then
@@ -406,9 +427,19 @@ local function EnsureFrame()
     closeBtn:SetPoint("RIGHT", frame, "TOPRIGHT", -6, -math.floor(HEADER_H / 2))
     frame.closeBtn = closeBtn
 
-    local minBtn = CreateHeaderIconButton(frame, 18, "_", "FARM_DETAIL_TIP_MINIMIZE", pal.accentBright, function()
-        FarmDetailWindow:MinimizeToMainPanel()
-    end)
+    local minBtn = Theme:CreateMinimizeButton(
+        frame,
+        function()
+            local isMin = ns.DB:GetFarmDetailConfig().minimized == true
+            return isMin and (ns.L["FARM_DETAIL_TIP_MAXIMIZE"] or "Maximize Window")
+                or (ns.L["FARM_DETAIL_TIP_MINIMIZE"] or "Minimize Window")
+        end,
+        function()
+            FarmDetailWindow:ToggleMinimize()
+        end,
+        pal.accentBright,
+        { 1.0, 1.0, 1.0 }
+    )
     minBtn:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
     frame.minBtn = minBtn
 
@@ -453,6 +484,7 @@ local function EnsureFrame()
     headerDiv:SetHeight(1)
     headerDiv:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD_X, -HEADER_H)
     headerDiv:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD_X, -HEADER_H)
+    frame.headerDiv = headerDiv
 
     -- =========================================================================
     -- Status Bar
@@ -712,10 +744,7 @@ local function EnsureFrame()
             FarmDetailWindow._isResizing = false
             frame:StopMovingOrSizing()
             ns.DB:SaveFarmDetailWindowSize(frame:GetWidth(), frame:GetHeight())
-            local point, _, relativePoint, xOfs, yOfs = frame:GetPoint()
-            if point then
-                ns.DB:SaveFarmDetailWindowPosition(point, relativePoint, xOfs, yOfs)
-            end
+            PreserveTopLeftAnchor(frame)
             FarmDetailWindow:Refresh()
         end
     end)
@@ -825,6 +854,10 @@ function FarmDetailWindow:OpenPendingDungeon(instanceName, instanceID)
     }
     self.viewingRunId = nil
     self.lootScrollOffset = 0
+    if frame:IsShown() then
+        PreserveTopLeftAnchor(frame)
+    end
+    ns.DB:GetFarmDetailConfig().minimized = false
     frame:Show()
     frame:Raise()
     self:Refresh()
@@ -838,27 +871,37 @@ function FarmDetailWindow:OpenRun(runId)
     self.pendingDungeon = nil
     self.viewingRunId = runId
     self.lootScrollOffset = 0
+    if frame:IsShown() then
+        PreserveTopLeftAnchor(frame)
+    end
+    ns.DB:GetFarmDetailConfig().minimized = false
     frame:Show()
     frame:Raise()
     self:Refresh()
 end
 
-function FarmDetailWindow:MinimizeToMainPanel()
+function FarmDetailWindow:SetMinimized(minimized)
     if self.pendingDungeon then
         return
     end
-    if self.frame then
-        self.frame:Hide()
+    local cfg = ns.DB:GetFarmDetailConfig()
+    local nextState = minimized and true or false
+    if cfg.minimized == nextState then
+        return
     end
-    -- Ensure the main tracker (and its docked compact farm bar) is visible
-    if ns.StackManager then
-        if ns.StackManager.Show and ns.DB and ns.DB.GetWindowConfig and not ns.DB:GetWindowConfig().shown then
-            ns.StackManager:Show()
-        end
-        if ns.StackManager.RefreshFarmStatusBar then
-            ns.StackManager:RefreshFarmStatusBar()
-        end
+    if self.frame and self.frame:IsShown() then
+        PreserveTopLeftAnchor(self.frame)
     end
+    cfg.minimized = nextState
+    self:Refresh()
+end
+
+function FarmDetailWindow:ToggleMinimize()
+    if self.pendingDungeon then
+        return
+    end
+    local cfg = ns.DB:GetFarmDetailConfig()
+    self:SetMinimized(not (cfg.minimized == true))
 end
 
 function FarmDetailWindow:Close()
@@ -918,6 +961,7 @@ function FarmDetailWindow:Refresh()
     end
 
     local isPending = (mode == "pending")
+    local isMinimized = (not isPending) and (cfg.minimized == true)
     local hideXP = IsRunMaxLevel(run, isPending)
 
     -- Header & Status
@@ -927,6 +971,7 @@ function FarmDetailWindow:Refresh()
             frame.minBtn:Hide()
             frame.lockBtn:SetPoint("RIGHT", frame.closeBtn, "LEFT", -2, 0)
         else
+            frame.minBtn:SetMinimized(isMinimized)
             frame.minBtn:Show()
             frame.lockBtn:SetPoint("RIGHT", frame.minBtn, "LEFT", -2, 0)
         end
@@ -953,6 +998,25 @@ function FarmDetailWindow:Refresh()
             frame.statusText:SetTextColor(0.55, 0.82, 1.00)
         end
     end
+
+    if isMinimized then
+        if frame.headerDiv then frame.headerDiv:Hide() end
+        frame.statusText:Hide()
+        frame.metricsBox:Hide()
+        frame.lootHeader:Hide()
+        frame.lootBox:Hide()
+        frame.footer:Hide()
+        if frame.resizeGrip then frame.resizeGrip:Hide() end
+        frame:SetHeight(HEADER_H)
+        return
+    end
+
+    if frame.headerDiv then frame.headerDiv:Show() end
+    frame.statusText:Show()
+    frame.metricsBox:Show()
+    frame.lootHeader:Show()
+    frame.lootBox:Show()
+    frame.footer:Show()
 
     -- Metrics Layout (2 columns, user-customizable up to 6 stats)
     local halfW = math.floor((frame:GetWidth() - (PAD_X * 2) - 8) / 2)
