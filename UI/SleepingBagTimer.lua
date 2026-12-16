@@ -6,11 +6,20 @@ local Compat = ns.Compat
 local SleepingBagTimer = {
     initialized = false,
     frame = nil,
+    watcherFrame = nil,
     isResting = false,
     restStartTime = nil,
     stackStartTime = nil,
     lastStacks = 0,
+    buffDuration = 0,
+    buffExpiration = 0,
+    isRefreshing = false,
+    refreshedCompleted = false,
+    restInitialExpiration = 0,
     completedNotified = false,
+    warningActive = false,
+    warnedExpiration = 0,
+    warningDismissedExpiration = 0,
     previewEndTime = nil,
     previewStartTime = nil,
     activeIcon = nil,
@@ -29,6 +38,9 @@ local WELL_RESTED_SPELL_ID = 429959
 
 local MAX_STACKS = 3
 local SECONDS_PER_STACK = 60
+local DEFAULT_BUFF_DURATION = 7200
+local REFRESH_THRESHOLD_SEC = 90
+local EXPIRY_WATCH_INTERVAL = 1.0
 local DEFAULT_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 
 local BAR_WIDTH = 264
@@ -63,6 +75,20 @@ local function FormatClock(sec)
     return string.format("%d:%02d", m, s)
 end
 
+local function FormatBuffDuration(sec)
+    sec = math.max(0, math.floor((sec or 0) + 0.5))
+    if sec >= 3600 then
+        local h = math.floor(sec / 3600)
+        local m = math.floor((sec % 3600) / 60)
+        return string.format("%dh %02dm", h, m)
+    elseif sec >= 60 then
+        local m = math.floor(sec / 60)
+        local s = sec % 60
+        return string.format("%dm %02ds", m, s)
+    end
+    return string.format("%ds", sec)
+end
+
 local function PlayCompleteSound()
     if type(PlaySound) ~= "function" then
         return
@@ -76,6 +102,8 @@ local function ScanSleepingBagAuras()
     local isResting = false
     local stacks = 0
     local foundIcon = nil
+    local buffDuration = 0
+    local buffExpiration = 0
 
     if C_UnitAuras and type(C_UnitAuras.GetAuraDataByIndex) == "function" then
         for i = 1, 40 do
@@ -96,6 +124,14 @@ local function ScanSleepingBagAuras()
                     elseif spellId == WELL_RESTED_SPELL_ID then
                         local apps = tonumber(Readable(aura.applications)) or 0
                         stacks = math.max(stacks, math.max(1, apps))
+                        local dur = tonumber(Readable(aura.duration)) or 0
+                        local exp = tonumber(Readable(aura.expirationTime)) or 0
+                        if dur > 0 then
+                            buffDuration = dur
+                        end
+                        if exp > buffExpiration then
+                            buffExpiration = exp
+                        end
                         local icon = Readable(aura.icon)
                         if icon then
                             foundIcon = icon
@@ -104,12 +140,12 @@ local function ScanSleepingBagAuras()
                 end
             end
         end
-        return isResting, stacks, foundIcon
+        return isResting, stacks, foundIcon, buffDuration, buffExpiration
     end
 
     if type(UnitBuff) == "function" then
         for i = 1, 40 do
-            local ok, name, icon, count, _, _, _, _, _, _, spellId = pcall(UnitBuff, "player", i)
+            local ok, name, icon, count, _, duration, expirationTime, _, _, _, spellId = pcall(UnitBuff, "player", i)
             if not ok or not name then
                 break
             end
@@ -124,6 +160,14 @@ local function ScanSleepingBagAuras()
                 elseif spellId == WELL_RESTED_SPELL_ID then
                     local apps = tonumber(Readable(count)) or 0
                     stacks = math.max(stacks, math.max(1, apps))
+                    local dur = tonumber(Readable(duration)) or 0
+                    local exp = tonumber(Readable(expirationTime)) or 0
+                    if dur > 0 then
+                        buffDuration = dur
+                    end
+                    if exp > buffExpiration then
+                        buffExpiration = exp
+                    end
                     local ic = Readable(icon)
                     if ic then
                         foundIcon = ic
@@ -133,7 +177,7 @@ local function ScanSleepingBagAuras()
         end
     end
 
-    return isResting, stacks, foundIcon
+    return isResting, stacks, foundIcon, buffDuration, buffExpiration
 end
 
 local function ApplyFramePosition(frame)
@@ -171,6 +215,11 @@ local function EnsureFrame()
         local point, _, relativePoint, xOfs, yOfs = self:GetPoint()
         if point and ns.DB and ns.DB.SaveSleepingBagPosition then
             ns.DB:SaveSleepingBagPosition(point, relativePoint, xOfs, yOfs)
+        end
+    end)
+    frame:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" and SleepingBagTimer.warningActive and not SleepingBagTimer.isResting then
+            SleepingBagTimer:DismissWarning()
         end
     end)
 
@@ -267,6 +316,12 @@ function SleepingBagTimer:GetDisplayMetrics(now)
 
     local stacks = math.min(MAX_STACKS, self.lastStacks or 0)
     local elapsedTotal = self.restStartTime and math.max(0, now - self.restStartTime) or 0
+    if self.isRefreshing then
+        local inRefresh = self.stackStartTime and math.max(0, now - self.stackStartTime) or 0
+        local clampedInRefresh = math.min(SECONDS_PER_STACK - 0.5, inRefresh)
+        local remaining = math.max(0, SECONDS_PER_STACK - clampedInRefresh)
+        return MAX_STACKS, clampedInRefresh, elapsedTotal, remaining, false
+    end
     if stacks >= MAX_STACKS then
         return MAX_STACKS, 0, elapsedTotal, 0, false
     end
@@ -283,7 +338,9 @@ function SleepingBagTimer:UpdateTooltip()
         return
     end
     local L = ns.L
-    local stacks, inStack, elapsedTotal, remaining = self:GetDisplayMetrics(GetTime())
+    local now = GetTime()
+    local stacks, inStack, elapsedTotal, remaining, isPreview = self:GetDisplayMetrics(now)
+    local buffLeft = (self.buffExpiration and self.buffExpiration > now) and (self.buffExpiration - now) or 0
 
     GameTooltip:SetOwner(self.frame, "ANCHOR_TOP")
     GameTooltip:ClearLines()
@@ -292,23 +349,49 @@ function SleepingBagTimer:UpdateTooltip()
         string.format(L["SLEEPBAG_TT_STACKS_FMT"] or "Well-Rested: %d / %d (+%d%% XP)", stacks, MAX_STACKS, stacks),
         1.0, 0.92, 0.65
     )
-    GameTooltip:AddLine(
-        string.format(L["SLEEPBAG_TT_ELAPSED_FMT"] or "Resting: %s", FormatClock(elapsedTotal)),
-        0.85, 0.90, 0.95
-    )
-    if stacks >= MAX_STACKS then
-        GameTooltip:AddLine(L["SLEEPBAG_TT_COMPLETE"] or "Maximum stacks reached! You can stand up now.", 0.35, 0.95, 0.50)
-    else
-        local nextStackIn = math.max(0, SECONDS_PER_STACK - inStack)
+    if not isPreview and buffLeft > 0 then
         GameTooltip:AddLine(
-            string.format(L["SLEEPBAG_TT_NEXT_STACK_FMT"] or "Next stack in: %s", FormatClock(nextStackIn)),
-            0.78, 0.88, 1.00
-        )
-        GameTooltip:AddLine(
-            string.format(L["SLEEPBAG_TT_REMAINING_FMT"] or "Full buff in: %s", FormatClock(remaining)),
-            1.00, 0.84, 0.30
+            string.format(L["SLEEPBAG_TT_BUFF_LEFT_FMT"] or "Buff remaining: %s", FormatBuffDuration(buffLeft)),
+            0.78, 0.90, 1.00
         )
     end
+
+    if self.warningActive and not self.isResting and not isPreview then
+        GameTooltip:AddLine(
+            L["SLEEPBAG_TT_WARN_HINT"] or "Rest 1 min in your Sleeping Bag to refresh for 2h.",
+            1.00, 0.72, 0.25
+        )
+        GameTooltip:AddLine(L["SLEEPBAG_TT_DISMISS_HINT"] or "Right-click to dismiss", 0.65, 0.68, 0.74)
+    else
+        GameTooltip:AddLine(
+            string.format(L["SLEEPBAG_TT_ELAPSED_FMT"] or "Resting: %s", FormatClock(elapsedTotal)),
+            0.85, 0.90, 0.95
+        )
+        if self.isRefreshing then
+            GameTooltip:AddLine(
+                string.format(L["SLEEPBAG_TT_REFRESHING_FMT"] or "Refreshing 2h buff: %s", FormatClock(remaining)),
+                1.00, 0.84, 0.30
+            )
+        elseif self.refreshedCompleted then
+            GameTooltip:AddLine(
+                L["SLEEPBAG_TT_REFRESHED"] or "2h buff refreshed! You can stand up now.",
+                0.35, 0.95, 0.50
+            )
+        elseif stacks >= MAX_STACKS then
+            GameTooltip:AddLine(L["SLEEPBAG_TT_COMPLETE"] or "Maximum stacks reached! You can stand up now.", 0.35, 0.95, 0.50)
+        else
+            local nextStackIn = math.max(0, SECONDS_PER_STACK - inStack)
+            GameTooltip:AddLine(
+                string.format(L["SLEEPBAG_TT_NEXT_STACK_FMT"] or "Next stack in: %s", FormatClock(nextStackIn)),
+                0.78, 0.88, 1.00
+            )
+            GameTooltip:AddLine(
+                string.format(L["SLEEPBAG_TT_REMAINING_FMT"] or "Full buff in: %s", FormatClock(remaining)),
+                1.00, 0.84, 0.30
+            )
+        end
+    end
+
     GameTooltip:AddLine(L["SLEEPBAG_TT_DRAG_HINT"] or "Drag to move", 0.58, 0.62, 0.68)
     GameTooltip:Show()
 end
@@ -323,45 +406,100 @@ function SleepingBagTimer:RefreshVisuals()
     local pal = Theme:GetModulePalette("xp")
     local now = GetTime()
     local stacks, inStack, _, remaining, isPreview = self:GetDisplayMetrics(now)
-    local isComplete = (stacks >= MAX_STACKS)
+    local isWarning = (self.warningActive == true and not self.isResting and not isPreview)
+    local isRefreshing = (self.isRefreshing == true and not isPreview)
+    local isComplete = (stacks >= MAX_STACKS and not isRefreshing)
 
     frame.icon:SetTexture(self.activeIcon or DEFAULT_ICON)
 
     local baseTitle = L["SLEEPBAG_TITLE"] or "Sleeping Bag"
-    if isPreview then
-        frame.titleText:SetText(string.format("%s (%d/%d)", baseTitle, stacks, MAX_STACKS))
-    else
-        frame.titleText:SetText(string.format("%s (%d/%d)", baseTitle, stacks, MAX_STACKS))
-    end
+    frame.titleText:SetText(string.format("%s (%d/%d)", baseTitle, stacks, MAX_STACKS))
 
-    if isComplete then
-        frame.statusText:SetText(L["SLEEPBAG_COMPLETE"] or "Full buff! (+3% XP)")
-        frame.statusText:SetTextColor(0.35, 0.98, 0.52)
-        Theme:ApplyCardStyle(frame, 0.92, 0.72, Theme.COLORS.ACCENT_GREEN, pal.cardBg)
-    else
-        frame.statusText:SetText(string.format(L["SLEEPBAG_REMAINING_FMT"] or "%s left", FormatClock(remaining)))
-        frame.statusText:SetTextColor(1.00, 0.86, 0.35)
-        Theme:ApplyCardStyle(frame, 0.92, 0.48, pal.accent, pal.cardBg)
-    end
+    if isWarning then
+        local buffLeft = (self.buffExpiration and self.buffExpiration > now) and (self.buffExpiration - now) or 0
+        if buffLeft <= 0 then
+            self.warningActive = false
+            self:HideBar()
+            return
+        end
+        local cfg = ns.DB and ns.DB.GetSleepingBagConfig and ns.DB:GetSleepingBagConfig()
+        local warnSec = math.max(60, ((cfg and cfg.warnMinutes) or 10) * 60)
+        local urgent = (buffLeft <= 120)
+        local accentColor = urgent and { 1.00, 0.36, 0.22 } or { 1.00, 0.64, 0.18 }
+        local bgColor = urgent and { 0.12, 0.04, 0.03 } or { 0.10, 0.06, 0.02 }
 
-    for i = 1, MAX_STACKS do
-        local seg = frame.segments[i]
-        if seg then
-            if i <= stacks then
-                Theme:SetSolidColor(seg.fill, 0.32, 0.92, 0.48, 0.95)
-                seg.fill:SetWidth(seg.segW)
-                seg.fill:Show()
-            elseif i == stacks + 1 and not isComplete then
-                local frac = math.max(0, math.min(1, inStack / SECONDS_PER_STACK))
-                if frac > 0.01 then
-                    Theme:SetSolidColor(seg.fill, 1.00, 0.82, 0.28, 0.92)
-                    seg.fill:SetWidth(math.max(1, seg.segW * frac))
+        frame.statusText:SetText(string.format(L["SLEEPBAG_WARN_STATUS_FMT"] or "Expires: %s", FormatClock(buffLeft)))
+        frame.statusText:SetTextColor(accentColor[1], accentColor[2], accentColor[3])
+        Theme:ApplyCardStyle(frame, 0.94, 0.72, accentColor, bgColor)
+
+        local totalFrac = math.max(0, math.min(1, buffLeft / warnSec))
+        local scaled = totalFrac * MAX_STACKS
+        for i = 1, MAX_STACKS do
+            local seg = frame.segments[i]
+            if seg then
+                local segFrac = math.max(0, math.min(1, scaled - (i - 1)))
+                if segFrac > 0.01 then
+                    Theme:SetSolidColor(seg.fill, accentColor[1], accentColor[2], accentColor[3], 0.92)
+                    seg.fill:SetWidth(math.max(1, seg.segW * segFrac))
                     seg.fill:Show()
                 else
                     seg.fill:Hide()
                 end
-            else
-                seg.fill:Hide()
+            end
+        end
+    elseif isRefreshing then
+        frame.statusText:SetText(string.format(L["SLEEPBAG_REFRESHING_FMT"] or "Refresh: %s", FormatClock(remaining)))
+        frame.statusText:SetTextColor(1.00, 0.86, 0.35)
+        Theme:ApplyCardStyle(frame, 0.92, 0.65, Theme.COLORS.GOLD_YELLOW, pal.cardBg)
+
+        local totalFrac = math.max(0, math.min(1, inStack / SECONDS_PER_STACK))
+        local scaled = totalFrac * MAX_STACKS
+        for i = 1, MAX_STACKS do
+            local seg = frame.segments[i]
+            if seg then
+                local segFrac = math.max(0, math.min(1, scaled - (i - 1)))
+                if segFrac > 0.01 then
+                    Theme:SetSolidColor(seg.fill, 1.00, 0.82, 0.28, 0.95)
+                    seg.fill:SetWidth(math.max(1, seg.segW * segFrac))
+                    seg.fill:Show()
+                else
+                    seg.fill:Hide()
+                end
+            end
+        end
+    else
+        if isComplete then
+            local completeLabel = self.refreshedCompleted
+                and (L["SLEEPBAG_REFRESHED"] or "Refreshed! (2h)")
+                or (L["SLEEPBAG_COMPLETE"] or "Full buff! (+3% XP)")
+            frame.statusText:SetText(completeLabel)
+            frame.statusText:SetTextColor(0.35, 0.98, 0.52)
+            Theme:ApplyCardStyle(frame, 0.92, 0.72, Theme.COLORS.ACCENT_GREEN, pal.cardBg)
+        else
+            frame.statusText:SetText(string.format(L["SLEEPBAG_REMAINING_FMT"] or "%s left", FormatClock(remaining)))
+            frame.statusText:SetTextColor(1.00, 0.86, 0.35)
+            Theme:ApplyCardStyle(frame, 0.92, 0.48, pal.accent, pal.cardBg)
+        end
+
+        for i = 1, MAX_STACKS do
+            local seg = frame.segments[i]
+            if seg then
+                if i <= stacks then
+                    Theme:SetSolidColor(seg.fill, 0.32, 0.92, 0.48, 0.95)
+                    seg.fill:SetWidth(seg.segW)
+                    seg.fill:Show()
+                elseif i == stacks + 1 and not isComplete then
+                    local frac = math.max(0, math.min(1, inStack / SECONDS_PER_STACK))
+                    if frac > 0.01 then
+                        Theme:SetSolidColor(seg.fill, 1.00, 0.82, 0.28, 0.92)
+                        seg.fill:SetWidth(math.max(1, seg.segW * frac))
+                        seg.fill:Show()
+                    else
+                        seg.fill:Hide()
+                    end
+                else
+                    seg.fill:Hide()
+                end
             end
         end
     end
@@ -417,6 +555,93 @@ function SleepingBagTimer:HideBar()
     end
 end
 
+function SleepingBagTimer:DismissWarning()
+    self.warningActive = false
+    self.warningDismissedExpiration = self.buffExpiration or 0
+    if not self.isResting and not self.previewEndTime then
+        self:HideBar()
+    end
+end
+
+function SleepingBagTimer:CheckExpiryWarning(now)
+    now = now or GetTime()
+    local cfg = ns.DB and ns.DB.GetSleepingBagConfig and ns.DB:GetSleepingBagConfig()
+    local warnMin = (cfg and tonumber(cfg.warnMinutes)) or 0
+
+    if not cfg or not cfg.enabled or warnMin <= 0 or self.isResting or self.lastStacks <= 0 or (self.buffExpiration or 0) <= now then
+        if self.warningActive then
+            self.warningActive = false
+            if not self.isResting and not self.previewEndTime then
+                self:HideBar()
+            end
+        end
+        return
+    end
+
+    local buffLeft = self.buffExpiration - now
+    local warnSec = warnMin * 60
+
+    if buffLeft <= warnSec then
+        local dismissed = (self.warningDismissedExpiration or 0) > 0
+            and math.abs(self.buffExpiration - self.warningDismissedExpiration) <= 30
+        if not dismissed then
+            local alreadyWarned = (self.warnedExpiration or 0) > 0
+                and math.abs(self.buffExpiration - self.warnedExpiration) <= 30
+            if not alreadyWarned then
+                self.warnedExpiration = self.buffExpiration
+                if ns.Print then
+                    local fmt = ns.L["SLEEPBAG_WARN_CHAT_FMT"]
+                        or "Cozy Sleeping Bag (+%d%% XP) expires in %s! Rest 1 min to refresh."
+                    ns:Print(string.format(fmt, self.lastStacks, FormatBuffDuration(buffLeft)))
+                end
+                if cfg.sound then
+                    PlayCompleteSound()
+                end
+            end
+            if not self.warningActive then
+                self.warningActive = true
+                if not self.previewEndTime then
+                    self:ShowBar()
+                end
+            end
+        end
+    elseif self.warningActive then
+        self.warningActive = false
+        if not self.isResting and not self.previewEndTime then
+            self:HideBar()
+        end
+    end
+end
+
+function SleepingBagTimer:UpdateExpiryWatcher()
+    local cfg = ns.DB and ns.DB.GetSleepingBagConfig and ns.DB:GetSleepingBagConfig()
+    local warnMin = (cfg and tonumber(cfg.warnMinutes)) or 0
+    local shouldWatch = cfg and cfg.enabled and warnMin > 0
+        and not self.isResting
+        and (self.lastStacks or 0) > 0
+        and (self.buffExpiration or 0) > GetTime()
+
+    if not shouldWatch then
+        if self.watcherFrame then
+            self.watcherFrame:SetScript("OnUpdate", nil)
+        end
+        return
+    end
+
+    if not self.watcherFrame then
+        self.watcherFrame = CreateFrame("Frame")
+    end
+    local accum = 0
+    self.watcherFrame:SetScript("OnUpdate", function(_, elapsed)
+        accum = accum + elapsed
+        if accum < EXPIRY_WATCH_INTERVAL then
+            return
+        end
+        accum = 0
+        SleepingBagTimer:CheckExpiryWarning(GetTime())
+    end)
+end
+
 function SleepingBagTimer:SyncAuraState()
     if not self.initialized or not ns:IsFeatureSupported("sleepingBagTimer") then
         return
@@ -424,23 +649,31 @@ function SleepingBagTimer:SyncAuraState()
     local cfg = ns.DB and ns.DB.GetSleepingBagConfig and ns.DB:GetSleepingBagConfig()
     if not cfg or not cfg.enabled then
         self.isResting = false
+        self.isRefreshing = false
+        self.refreshedCompleted = false
+        self.warningActive = false
         self.restStartTime = nil
         self.stackStartTime = nil
+        self:UpdateExpiryWatcher()
         if not self.previewEndTime then
             self:HideBar()
         end
         return
     end
 
-    local resting, stacks, icon = ScanSleepingBagAuras()
+    local resting, stacks, icon, buffDuration, buffExpiration = ScanSleepingBagAuras()
     local now = GetTime()
+
+    if icon then
+        self.activeIcon = icon
+    end
+    self.buffDuration = buffDuration or 0
+    self.buffExpiration = buffExpiration or 0
 
     if resting then
         self.previewEndTime = nil
         self.previewStartTime = nil
-        if icon then
-            self.activeIcon = icon
-        end
+        self.warningActive = false
 
         if not self.isResting then
             -- Just lay down in the sleeping bag
@@ -448,11 +681,42 @@ function SleepingBagTimer:SyncAuraState()
             self.restStartTime = now
             self.stackStartTime = now
             self.lastStacks = stacks
-            -- Do not play completion sound if already at max stacks when lying down
-            self.completedNotified = (stacks >= MAX_STACKS)
+            self.refreshedCompleted = false
+
+            local fullDur = (buffDuration and buffDuration > 0) and buffDuration or DEFAULT_BUFF_DURATION
+            local buffLeft = (buffExpiration > now) and (buffExpiration - now) or 0
+            if stacks >= MAX_STACKS and buffLeft > 0 and buffLeft < (fullDur - REFRESH_THRESHOLD_SEC) then
+                self.isRefreshing = true
+                self.restInitialExpiration = buffExpiration
+                self.completedNotified = false
+            else
+                self.isRefreshing = false
+                self.restInitialExpiration = buffExpiration
+                -- Do not play completion sound if already at max stacks and full duration when lying down
+                self.completedNotified = (stacks >= MAX_STACKS)
+            end
         else
-            -- Already resting: resync stack timer whenever server increments stacks
-            if stacks > self.lastStacks then
+            -- Already resting: detect 2h buff refresh when already at max stacks
+            if self.isRefreshing then
+                if buffExpiration > ((self.restInitialExpiration or 0) + 30) then
+                    self.isRefreshing = false
+                    self.refreshedCompleted = true
+                    self.restInitialExpiration = buffExpiration
+                    if not self.completedNotified then
+                        self.completedNotified = true
+                        if cfg.sound then
+                            PlayCompleteSound()
+                        end
+                    end
+                elseif stacks < MAX_STACKS then
+                    -- Buff expired right before refresh finished; fall back to normal stacking
+                    self.isRefreshing = false
+                    self.lastStacks = stacks
+                    self.stackStartTime = now
+                    self.completedNotified = false
+                end
+            elseif stacks > self.lastStacks then
+                -- Resync stack timer whenever server increments stacks
                 self.lastStacks = stacks
                 self.stackStartTime = now
                 if stacks >= MAX_STACKS and not self.completedNotified then
@@ -465,13 +729,18 @@ function SleepingBagTimer:SyncAuraState()
                 self.lastStacks = stacks
                 self.stackStartTime = now
                 self.completedNotified = false
+                self.refreshedCompleted = false
             end
         end
 
+        self:UpdateExpiryWatcher()
         self:ShowBar()
     else
+        self.lastStacks = stacks
         if self.isResting then
             self.isResting = false
+            self.isRefreshing = false
+            self.refreshedCompleted = false
             self.restStartTime = nil
             self.stackStartTime = nil
             self.completedNotified = false
@@ -479,6 +748,8 @@ function SleepingBagTimer:SyncAuraState()
                 self:HideBar()
             end
         end
+        self:CheckExpiryWarning(now)
+        self:UpdateExpiryWatcher()
     end
 end
 

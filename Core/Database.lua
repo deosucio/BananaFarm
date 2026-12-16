@@ -769,6 +769,9 @@ function DB:GetSleepingBagConfig()
     if cfg.sound == nil then
         cfg.sound = true
     end
+    if type(cfg.warnMinutes) ~= "number" then
+        cfg.warnMinutes = 10
+    end
     if cfg.point == nil then
         cfg.point = "BOTTOM"
         cfg.relativePoint = "BOTTOM"

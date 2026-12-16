@@ -1,5 +1,13 @@
 =======
 
+v1.4.1 — Sleeping Bag Buff Refresh Timer & Expiry Alert
++ 1-Minute Buff Refresh Mode: Lying down in the Cozy Sleeping Bag while already at 3/3 Well-Rested stacks now automatically displays a 1-minute golden refresh countdown and progress bar, switching to green "Refreshed! (2h)" with an optional sound alert as soon as the server renews the 2-hour buff.
++ Configurable Buff Expiry Alert: Added an Expiry Alert setting under Options -> Experience -> Sleeping Bag Rest Timer (Off / 5 min / 10 min / 15 min, default 10 min). When your Well-Rested buff drops below the threshold, an amber countdown bar appears (with sound and chat reminder; right-click to dismiss) and transitions seamlessly into Refresh mode when you lie down.
+* Tooltip Duration: The Sleeping Bag hover tooltip now also displays the exact remaining duration of your Well-Rested buff.
+
+
+=======
+
 v1.4.0 — Cozy Sleeping Bag Rest Timer
 + Cozy Sleeping Bag Rest Timer: Added a contextual, draggable floating mini-bar (WoW Forever & Classic) that appears automatically while lying down in the Cozy Sleeping Bag, displaying live Well-Rested stacks (0/3 to 3/3), a 3-segment progress bar synced to each server stack, countdown to the full +3% XP buff, detailed hover tooltip, and an optional completion sound when 3/3 is reached.
 + Sleeping Bag Timer Options: Added Enable Timer, Completion Sound, Preview / Move (15s live preview to position the bar anytime), and Reset Position controls under Options -> Experience.

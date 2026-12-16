@@ -905,6 +905,40 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                     end
                 end))
                 btnSleepReset:SetPoint("LEFT", btnSleepPreview, "RIGHT", 8, 0)
+
+                local btnSleepWarn = Track(CreateActionButton(page, 165, 22, pal, function()
+                    local mins = tonumber(ns.DB:GetSleepingBagConfig().warnMinutes) or 0
+                    local valStr = (mins > 0)
+                        and string.format(ns.L["SLEEPBAG_OPT_WARN_MIN_FMT"] or "%d min", mins)
+                        or (ns.L["SLEEPBAG_OPT_WARN_OFF"] or "Off")
+                    return (ns.L["SLEEPBAG_OPT_WARN_SHORT"] or "Expiry Alert") .. ": " .. valStr
+                end, function(btn)
+                    local warnOpts = { 0, 5, 10, 15 }
+                    local items = {}
+                    for _, mins in ipairs(warnOpts) do
+                        local mVal = mins
+                        local label = (mVal > 0)
+                            and string.format(ns.L["SLEEPBAG_OPT_WARN_MIN_FMT"] or "%d min", mVal)
+                            or (ns.L["SLEEPBAG_OPT_WARN_OFF"] or "Off")
+                        table.insert(items, {
+                            type = "radio",
+                            text = label,
+                            isChecked = function()
+                                return (tonumber(ns.DB:GetSleepingBagConfig().warnMinutes) or 0) == mVal
+                            end,
+                            func = function()
+                                local c = ns.DB:GetSleepingBagConfig()
+                                c.warnMinutes = mVal
+                                if ns.SleepingBagTimer then
+                                    ns.SleepingBagTimer:SyncAuraState()
+                                end
+                                OptionsWindow:Refresh()
+                            end,
+                        })
+                    end
+                    ns.Menu:Open(btn, items, true, pal)
+                end))
+                btnSleepWarn:SetPoint("LEFT", btnSleepReset, "RIGHT", 8, 0)
                 y = y - 30
             end
 
