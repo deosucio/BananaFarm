@@ -855,7 +855,58 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 end
             end))
             btnSnap:SetPoint("LEFT", btnBarWPlus, "RIGHT", 8, 0)
-            y = y - 30
+            y = y - 34
+
+            -- Sleeping Bag Rest Timer Section (WoW Forever / Classic)
+            if ns:IsFeatureSupported("sleepingBagTimer") then
+                local hSleep = Track(CreateSectionHeader(page, pal, function() return ns.L["SLEEPBAG_OPT_SECTION"] end))
+                hSleep:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+                hSleep:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+                y = y - 24
+
+                local cbSleepEnable = Track(CreateCheckbox(
+                    page,
+                    245,
+                    pal,
+                    function() return ns.L["SLEEPBAG_OPT_ENABLE"] end,
+                    function() return ns.DB:GetSleepingBagConfig().enabled == true end,
+                    function()
+                        local c = ns.DB:GetSleepingBagConfig()
+                        c.enabled = not c.enabled
+                        if ns.SleepingBagTimer then ns.SleepingBagTimer:SyncAuraState() end
+                    end
+                ))
+                cbSleepEnable:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+                local cbSleepSound = Track(CreateCheckbox(
+                    page,
+                    220,
+                    pal,
+                    function() return ns.L["SLEEPBAG_OPT_SOUND"] end,
+                    function() return ns.DB:GetSleepingBagConfig().sound == true end,
+                    function()
+                        local c = ns.DB:GetSleepingBagConfig()
+                        c.sound = not c.sound
+                    end
+                ))
+                cbSleepSound:SetPoint("TOPLEFT", page, "TOPLEFT", 250, y)
+                y = y - 26
+
+                local btnSleepPreview = Track(CreateActionButton(page, 130, 22, pal, function() return ns.L["SLEEPBAG_OPT_PREVIEW"] end, function()
+                    if ns.SleepingBagTimer then
+                        ns.SleepingBagTimer:TogglePreview()
+                    end
+                end))
+                btnSleepPreview:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+                local btnSleepReset = Track(CreateActionButton(page, 145, 22, pal, function() return ns.L["SLEEPBAG_OPT_RESET_POS"] end, function()
+                    if ns.SleepingBagTimer then
+                        ns.SleepingBagTimer:ResetPosition()
+                    end
+                end))
+                btnSleepReset:SetPoint("LEFT", btnSleepPreview, "RIGHT", 8, 0)
+                y = y - 30
+            end
 
             page:SetHeight(math.max(360, math.abs(y) + 32))
         end

@@ -1,5 +1,12 @@
 =======
 
+v1.4.0 — Cozy Sleeping Bag Rest Timer
++ Cozy Sleeping Bag Rest Timer: Added a contextual, draggable floating mini-bar (WoW Forever & Classic) that appears automatically while lying down in the Cozy Sleeping Bag, displaying live Well-Rested stacks (0/3 to 3/3), a 3-segment progress bar synced to each server stack, countdown to the full +3% XP buff, detailed hover tooltip, and an optional completion sound when 3/3 is reached.
++ Sleeping Bag Timer Options: Added Enable Timer, Completion Sound, Preview / Move (15s live preview to position the bar anytime), and Reset Position controls under Options -> Experience.
+
+
+=======
+
 v1.3.1 — In-Place Farm Detail Minimize, Auto-Open & Retail Secret Value Fixes
 + In-Place Farm Detail HUD Minimize / Maximize: Clicking Minimize on the active Farm Detail window now collapses it in place down to its title bar (keeping the exact same screen position) and switches the button to Maximize (+), instead of hiding the window.
 + Auto-Open Farm Detail HUD: Starting a new farm or resuming an existing session from the Farm Sessions window now automatically opens the Farm Detail & Loot window for that run.

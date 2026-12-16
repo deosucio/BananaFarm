@@ -23,6 +23,7 @@ local Compat = {
         -- Forever-first: keep features enabled on Forever and compatible flavors.
         pvpDirectTracking = true,
         pvpDeathRecap = (C_DeathRecap ~= nil),
+        sleepingBagTimer = (isForever or isClassic),
     },
 }
 ns.Compat = Compat

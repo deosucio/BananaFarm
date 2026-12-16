@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.addonName = addonName
-ns.VERSION = "1.3.1"
+ns.VERSION = "1.4.0"
 
 local function IsAddonInstalledAndEnabled(name)
     local playerName = type(UnitName) == "function" and UnitName("player") or nil
@@ -138,6 +138,9 @@ function ns:OnLocaleChanged()
     if ns.XPBar and isInitialized then
         ns.XPBar:RefreshLabels()
     end
+    if ns.SleepingBagTimer and isInitialized then
+        ns.SleepingBagTimer:RefreshLabels()
+    end
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)
@@ -228,6 +231,9 @@ ns:RegisterEvent("ADDON_LOADED", function(_, loadedName)
     if ns.XPBar then
         ns.XPBar:Init()
     end
+    if ns.SleepingBagTimer then
+        ns.SleepingBagTimer:Init()
+    end
     if ns.MinimapButton then
         ns.MinimapButton:Init()
     end
@@ -259,6 +265,9 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadin
     end
     if ns.XPBar then
         ns.XPBar:OnEnteringWorld()
+    end
+    if ns.SleepingBagTimer then
+        ns.SleepingBagTimer:OnEnteringWorld()
     end
 
     if ns.StackManager then

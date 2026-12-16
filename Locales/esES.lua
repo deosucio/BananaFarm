@@ -476,6 +476,23 @@ ns:RegisterLocale("esES", {
     REPBAR_TT_REMAINING = "Restante:",
     REPBAR_TT_MAXED = "Al máximo",
 
+    -- Cronómetro de Bolsa de Dormir
+    SLEEPBAG_TITLE = "Bolsa de dormir",
+    SLEEPBAG_REMAINING_FMT = "Falta %s",
+    SLEEPBAG_COMPLETE = "¡Buff completo! (+3% XP)",
+    SLEEPBAG_TT_TITLE = "Bolsa de dormir acogedora",
+    SLEEPBAG_TT_STACKS_FMT = "Bien descansado: %d / %d (+%d%% XP)",
+    SLEEPBAG_TT_ELAPSED_FMT = "Descansando: %s",
+    SLEEPBAG_TT_NEXT_STACK_FMT = "Próximo stack en: %s",
+    SLEEPBAG_TT_REMAINING_FMT = "Buff completo en: %s",
+    SLEEPBAG_TT_COMPLETE = "¡Stacks al máximo! Ya puedes levantarte.",
+    SLEEPBAG_TT_DRAG_HINT = "Arrastra para mover",
+    SLEEPBAG_OPT_SECTION = "Cronómetro de Bolsa de Dormir",
+    SLEEPBAG_OPT_ENABLE = "Mostrar cronómetro al descansar en la bolsa",
+    SLEEPBAG_OPT_SOUND = "Sonido al completar el buff (3/3)",
+    SLEEPBAG_OPT_PREVIEW = "Probar / Mover",
+    SLEEPBAG_OPT_RESET_POS = "Restablecer posición",
+
     -- Future Module Placeholders
     MODULE_REP_TITLE = "Reputación",
     MODULE_REP_SHORT = "Reputación",

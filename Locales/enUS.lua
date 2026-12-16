@@ -476,6 +476,23 @@ ns:RegisterLocale("enUS", {
     REPBAR_TT_REMAINING = "Remaining:",
     REPBAR_TT_MAXED = "Maxed",
 
+    -- Sleeping Bag Rest Timer
+    SLEEPBAG_TITLE = "Sleeping Bag",
+    SLEEPBAG_REMAINING_FMT = "%s left",
+    SLEEPBAG_COMPLETE = "Full buff! (+3% XP)",
+    SLEEPBAG_TT_TITLE = "Cozy Sleeping Bag",
+    SLEEPBAG_TT_STACKS_FMT = "Well-Rested: %d / %d (+%d%% XP)",
+    SLEEPBAG_TT_ELAPSED_FMT = "Resting: %s",
+    SLEEPBAG_TT_NEXT_STACK_FMT = "Next stack in: %s",
+    SLEEPBAG_TT_REMAINING_FMT = "Full buff in: %s",
+    SLEEPBAG_TT_COMPLETE = "Maximum stacks reached! You can stand up now.",
+    SLEEPBAG_TT_DRAG_HINT = "Drag to move",
+    SLEEPBAG_OPT_SECTION = "Sleeping Bag Rest Timer",
+    SLEEPBAG_OPT_ENABLE = "Show timer while resting in Sleeping Bag",
+    SLEEPBAG_OPT_SOUND = "Play sound when buff is full (3/3)",
+    SLEEPBAG_OPT_PREVIEW = "Preview / Move",
+    SLEEPBAG_OPT_RESET_POS = "Reset Position",
+
     -- Future Module Placeholders
     MODULE_REP_TITLE = "Reputation",
     MODULE_REP_SHORT = "Reputation",

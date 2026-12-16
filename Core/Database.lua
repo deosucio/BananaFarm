@@ -752,3 +752,44 @@ function DB:SaveXPBarPosition(point, relativePoint, xOfs, yOfs, isCustom)
         cfg.customPos = isCustom
     end
 end
+
+-- =============================================================================
+-- Sleeping Bag Rest Timer Configuration
+-- =============================================================================
+
+function DB:GetSleepingBagConfig()
+    self:Init()
+    if type(BananaFarmDB.sleepingBag) ~= "table" then
+        BananaFarmDB.sleepingBag = {}
+    end
+    local cfg = BananaFarmDB.sleepingBag
+    if cfg.enabled == nil then
+        cfg.enabled = true
+    end
+    if cfg.sound == nil then
+        cfg.sound = true
+    end
+    if cfg.point == nil then
+        cfg.point = "BOTTOM"
+        cfg.relativePoint = "BOTTOM"
+        cfg.xOfs = 0
+        cfg.yOfs = 145
+    end
+    return cfg
+end
+
+function DB:SaveSleepingBagPosition(point, relativePoint, xOfs, yOfs)
+    local cfg = self:GetSleepingBagConfig()
+    cfg.point = point or "BOTTOM"
+    cfg.relativePoint = relativePoint or point or "BOTTOM"
+    cfg.xOfs = xOfs or 0
+    cfg.yOfs = yOfs or 145
+end
+
+function DB:ResetSleepingBagPosition()
+    local cfg = self:GetSleepingBagConfig()
+    cfg.point = "BOTTOM"
+    cfg.relativePoint = "BOTTOM"
+    cfg.xOfs = 0
+    cfg.yOfs = 145
+end
