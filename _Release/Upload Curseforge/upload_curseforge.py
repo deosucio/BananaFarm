@@ -120,16 +120,21 @@ def interface_to_version_name(iface: int) -> str:
     return f"{major}.{minor}.{patch}"
 
 
-def extract_release_note(release_notes_path: Path, version: str) -> str | None:
+def extract_release_note(
+    release_notes_path: Path,
+    version: str,
+    include_previous: int = 3,
+) -> str | None:
     if not release_notes_path.is_file():
         return None
     text = release_notes_path.read_text(encoding="utf-8")
-    sections = re.split(r"(?m)^={3,}\s*$", text)
+    entries = [sec.strip() for sec in re.split(r"(?m)^={3,}\s*$", text) if sec.strip()]
     target_re = re.compile(rf"(?m)^\s*v?{re.escape(version)}\b")
-    for sec in sections:
-        cleaned = sec.strip()
-        if cleaned and target_re.search(cleaned):
-            return cleaned
+    for idx, entry in enumerate(entries):
+        if target_re.search(entry):
+            count = 1 + max(0, include_previous)
+            selected = entries[idx : idx + count]
+            return "\n\n---\n\n".join(selected)
     return None
 
 
@@ -271,7 +276,13 @@ def main() -> int:
     )
     parser.add_argument(
         "--changelog-file",
-        help="Optional file containing changelog text. Defaults to extracting v<version> from _Release/Release Notes.txt.",
+        help="Optional file containing changelog text. Defaults to extracting v<version> plus previous versions from _Release/Release Notes.txt.",
+    )
+    parser.add_argument(
+        "--previous-versions",
+        type=int,
+        default=3,
+        help="Number of previous version entries from _Release/Release Notes.txt to include in the CurseForge changelog (default: 3).",
     )
     parser.add_argument(
         "--changelog-type",
@@ -361,7 +372,14 @@ def main() -> int:
     if args.changelog_file:
         changelog = Path(args.changelog_file).read_text(encoding="utf-8").strip()
     else:
-        changelog = extract_release_note(root / "_Release" / "Release Notes.txt", version) or ""
+        changelog = (
+            extract_release_note(
+                root / "_Release" / "Release Notes.txt",
+                version,
+                include_previous=args.previous_versions,
+            )
+            or ""
+        )
 
     if not changelog:
         print(

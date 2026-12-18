@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.addonName = addonName
-ns.VERSION = "1.4.1"
+ns.VERSION = "1.4.2"
 
 local function IsAddonInstalledAndEnabled(name)
     local playerName = type(UnitName) == "function" and UnitName("player") or nil
@@ -268,6 +268,9 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadin
     end
     if ns.SleepingBagTimer then
         ns.SleepingBagTimer:OnEnteringWorld()
+    end
+    if ns.Session and ns.Session.SyncAFKState then
+        ns.Session:SyncAFKState(true)
     end
 
     if ns.StackManager then

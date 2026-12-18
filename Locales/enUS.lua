@@ -505,6 +505,11 @@ ns:RegisterLocale("enUS", {
     SLEEPBAG_OPT_PREVIEW = "Preview / Move",
     SLEEPBAG_OPT_RESET_POS = "Reset Position",
 
+    -- Auto-Pause on AFK
+    OPTIONS_AUTO_PAUSE_AFK = "Auto-pause all timers when AFK",
+    CHAT_AFK_PAUSED = "All timers paused automatically (AFK).",
+    CHAT_AFK_RESUMED = "Timers resumed after returning from AFK.",
+
     -- Future Module Placeholders
     MODULE_REP_TITLE = "Reputation",
     MODULE_REP_SHORT = "Reputation",

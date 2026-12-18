@@ -85,7 +85,7 @@ Use the upload script in `_Release/Upload Curseforge/upload_curseforge.py` (read
    python3 "_Release/Upload Curseforge/upload_curseforge.py" --version <version>
    ```
    - Automatically maps `## Interface:` values from `BananaFarmDev.toc` to CurseForge `gameVersions` IDs via `/api/game/versions`.
-   - Uploads `_Release/Version/BananaFarm-<version>.zip` to `CURSEFORGE_PROJECT_ID` and `_Release/Version/XPTrackerForever-<version>.zip` to `CURSEFORGE_PROJECT_ID_XPTRACKER`, both with the `v<version>` changelog from `_Release/Release Notes.txt` and display name `BananaFarm v<version>`.
+   - Uploads `_Release/Version/BananaFarm-<version>.zip` to `CURSEFORGE_PROJECT_ID` and `_Release/Version/XPTrackerForever-<version>.zip` to `CURSEFORGE_PROJECT_ID_XPTRACKER`, both with the `v<version>` changelog **plus the 3 previous version entries** from `_Release/Release Notes.txt` (`--previous-versions 3` by default) and display name `BananaFarm v<version>`.
    - Returns the published CurseForge File ID and URL for each project.
 4. **Note on Project Description:** CurseForge's Upload API uploads the ZIP and changelog, not the main project Description page. Remind the user to paste `_Release/Descriptions/curseforge-description-<version>.md` into **both** CurseForge project Description editors (treating both pages as Banana Farm) if it changed.
 
@@ -119,5 +119,5 @@ Verify all artifacts exist and are consistent:
 
 In your final response to the user:
 1. Provide clickable links to both generated ZIPs, the Description file, updated `_Release/Release Notes.txt`, and both CurseForge file URLs (once uploaded).
-2. Include the ready-to-paste CurseForge Release Note block in a fenced code block (as backup) and remind them if the main Description pages need updating on both CurseForge projects.
+2. Include the ready-to-paste CurseForge Release Note block (`v<version>` plus the 3 previous versions) in a fenced code block (as backup) and remind them if the main Description pages need updating on both CurseForge projects.
 3. Confirm the commit hash, `v<version>` tag, and that changes were pushed to GitHub.

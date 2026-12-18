@@ -45,6 +45,7 @@ Reference guide for CurseForge descriptions, release notes, and repository metad
   =======
   ```
 - **Registry Rule:** Always **prepend** the new `v<version>` block at the top of `_Release/Release Notes.txt` (newest version first) and keep all historical entries below untouched. Avoid markdown formatting quirks that break plain-text rendering in CurseForge (keep backticks or pipes clean).
+- **CurseForge Changelog Window:** When uploading to CurseForge, `upload_curseforge.py` automatically includes the current `v<version>` block **plus the 3 previous version entries** (separated by `---`) so users can see recent changes at a glance.
 
 ---
 

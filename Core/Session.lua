@@ -7,6 +7,8 @@ local accumulatedSeconds = 0
 local segmentStartTime = nil
 local isStarted = false
 local isPaused = false
+local autoPausedSessionByAFK = false
+local autoPausedFarmRunId = nil
 
 local totalTimeBase = nil
 local levelTimeBase = nil
@@ -43,6 +45,7 @@ function Session:Start(syncTimePlayed)
     segmentStartTime = GetTime()
     isStarted = true
     isPaused = false
+    autoPausedSessionByAFK = false
 
     for _, mod in ns:IterateModules() do
         if type(mod.OnSessionReset) == "function" then
@@ -84,6 +87,7 @@ function Session:Pause(announce)
         segmentStartTime = nil
     end
     isPaused = true
+    autoPausedSessionByAFK = false
 
     for _, mod in ns:IterateModules() do
         if type(mod.OnSessionPaused) == "function" then
@@ -107,6 +111,7 @@ function Session:Resume(announce)
     end
     segmentStartTime = GetTime()
     isPaused = false
+    autoPausedSessionByAFK = false
 
     for _, mod in ns:IterateModules() do
         if type(mod.OnSessionResumed) == "function" then
@@ -185,5 +190,129 @@ ns:RegisterEvent("TIME_PLAYED_MSG", function(_, totalTime, levelTime)
 
     if ns.StackManager then
         ns.StackManager:RefreshValues()
+    end
+end)
+
+-- =============================================================================
+-- Auto-Pause All Timers on AFK
+-- =============================================================================
+
+local function IsPlayerAFK()
+    if type(UnitIsAFK) ~= "function" then
+        return nil
+    end
+    local ok, afk = pcall(UnitIsAFK, "player")
+    if not ok then
+        return nil
+    end
+    if ns.Compat and ns.Compat.Readable then
+        afk = ns.Compat.Readable(afk)
+    elseif type(issecretvalue) == "function" and issecretvalue(afk) == true then
+        return nil
+    end
+    if type(afk) ~= "boolean" then
+        return nil
+    end
+    return afk
+end
+
+function Session:SyncAFKState(silent)
+    local afk = IsPlayerAFK()
+    if afk == nil then
+        return
+    end
+
+    if afk then
+        if not (ns.DB and ns.DB.IsAutoPauseAFKEnabled and ns.DB:IsAutoPauseAFKEnabled()) then
+            return
+        end
+
+        local pausedAny = false
+        if isStarted and not isPaused then
+            self:Pause(false)
+            autoPausedSessionByAFK = true
+            pausedAny = true
+        end
+
+        if ns.FarmSessions and ns.FarmSessions.GetActiveState and ns.FarmSessions.PauseActive then
+            local state, activeRun = ns.FarmSessions:GetActiveState()
+            if state == "running" and activeRun and activeRun.id then
+                if ns.FarmSessions:PauseActive(true) then
+                    autoPausedFarmRunId = activeRun.id
+                    pausedAny = true
+                end
+            end
+        end
+
+        if pausedAny and not silent then
+            ns:Print(ns.L["CHAT_AFK_PAUSED"] or "All timers paused automatically (AFK).")
+        end
+    else
+        local resumedAny = false
+        if autoPausedSessionByAFK then
+            autoPausedSessionByAFK = false
+            if isStarted and isPaused then
+                self:Resume(false)
+                resumedAny = true
+            end
+        end
+
+        if autoPausedFarmRunId then
+            local runId = autoPausedFarmRunId
+            autoPausedFarmRunId = nil
+            if ns.FarmSessions and ns.FarmSessions.GetActiveState and ns.FarmSessions.ResumeRun then
+                local state, activeRun = ns.FarmSessions:GetActiveState()
+                if state == "paused" and activeRun and activeRun.id == runId then
+                    if ns.FarmSessions:ResumeRun(runId, true) then
+                        resumedAny = true
+                    end
+                end
+            end
+        end
+
+        if resumedAny and not silent then
+            ns:Print(ns.L["CHAT_AFK_RESUMED"] or "Timers resumed after returning from AFK.")
+        end
+    end
+end
+
+function Session:OnAutoPauseAFKSettingChanged()
+    local enabled = ns.DB and ns.DB.IsAutoPauseAFKEnabled and ns.DB:IsAutoPauseAFKEnabled()
+    if enabled then
+        self:SyncAFKState(false)
+    else
+        -- If user disabled the option while timers were auto-paused by AFK, restore them cleanly
+        local resumedAny = false
+        if autoPausedSessionByAFK then
+            autoPausedSessionByAFK = false
+            if isStarted and isPaused then
+                self:Resume(false)
+                resumedAny = true
+            end
+        end
+        if autoPausedFarmRunId then
+            local runId = autoPausedFarmRunId
+            autoPausedFarmRunId = nil
+            if ns.FarmSessions and ns.FarmSessions.GetActiveState and ns.FarmSessions.ResumeRun then
+                local state, activeRun = ns.FarmSessions:GetActiveState()
+                if state == "paused" and activeRun and activeRun.id == runId then
+                    if ns.FarmSessions:ResumeRun(runId, true) then
+                        resumedAny = true
+                    end
+                end
+            end
+        end
+        if resumedAny then
+            ns:Print(ns.L["CHAT_AFK_RESUMED"] or "Timers resumed after returning from AFK.")
+        end
+    end
+end
+
+ns:RegisterEvent("PLAYER_FLAGS_CHANGED", function(_, unit)
+    if ns.Compat and ns.Compat.Readable then
+        unit = ns.Compat.Readable(unit)
+    end
+    if unit == "player" then
+        Session:SyncAFKState(false)
     end
 end)

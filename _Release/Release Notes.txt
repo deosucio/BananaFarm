@@ -1,5 +1,12 @@
 =======
 
+v1.4.2 — Auto-Pause All Timers on AFK
++ Auto-Pause on AFK: Automatically pauses all active timers (both main Session XP/Gold rates and any running Farm Session) when your character goes AFK, and resumes them automatically when you return. Manual pauses are always preserved.
++ General Options Toggle: Added "Auto-pause all timers when AFK" under Options -> General (enabled by default).
+
+
+=======
+
 v1.4.1 — Sleeping Bag Buff Refresh Timer & Expiry Alert
 + 1-Minute Buff Refresh Mode: Lying down in the Cozy Sleeping Bag while already at 3/3 Well-Rested stacks now automatically displays a 1-minute golden refresh countdown and progress bar, switching to green "Refreshed! (2h)" with an optional sound alert as soon as the server renews the 2-hour buff.
 + Configurable Buff Expiry Alert: Added an Expiry Alert setting under Options -> Experience -> Sleeping Bag Rest Timer (Off / 5 min / 10 min / 15 min, default 10 min). When your Well-Rested buff drops below the threshold, an amber countdown bar appears (with sound and chat reminder; right-click to dismiss) and transitions seamlessly into Refresh mode when you lie down.

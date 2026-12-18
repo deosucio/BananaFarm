@@ -241,6 +241,9 @@ function DB:Init()
     if BananaFarmDB.coinIconStyle ~= "custom" and BananaFarmDB.coinIconStyle ~= "wow" then
         BananaFarmDB.coinIconStyle = "custom"
     end
+    if BananaFarmDB.autoPauseAFK == nil then
+        BananaFarmDB.autoPauseAFK = true
+    end
 
     BananaFarmDB.window = BananaFarmDB.window or {}
     local win = BananaFarmDB.window
@@ -641,6 +644,19 @@ end
 
 function DB:SetAutoOpenDungeonFarmEnabled(enabled)
     self:GetFarmDetailConfig().autoOpenDungeon = enabled and true or false
+end
+
+function DB:IsAutoPauseAFKEnabled()
+    self:Init()
+    return BananaFarmDB.autoPauseAFK ~= false
+end
+
+function DB:SetAutoPauseAFKEnabled(enabled)
+    self:Init()
+    BananaFarmDB.autoPauseAFK = enabled and true or false
+    if ns.Session and ns.Session.OnAutoPauseAFKSettingChanged then
+        ns.Session:OnAutoPauseAFKSettingChanged()
+    end
 end
 
 function DB:SaveFarmDetailWindowPosition(point, relativePoint, xOfs, yOfs)

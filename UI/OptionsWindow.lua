@@ -561,6 +561,20 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             end
         ))
         cbAutoDungeon:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+        y = y - 24
+
+        -- Auto-Pause All Timers on AFK
+        local cbAutoPauseAFK = Track(CreateCheckbox(
+            page,
+            420,
+            pal,
+            function() return ns.L["OPTIONS_AUTO_PAUSE_AFK"] end,
+            function() return ns.DB:IsAutoPauseAFKEnabled() end,
+            function()
+                ns.DB:SetAutoPauseAFKEnabled(not ns.DB:IsAutoPauseAFKEnabled())
+            end
+        ))
+        cbAutoPauseAFK:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
         y = y - 28
 
         -- Actions

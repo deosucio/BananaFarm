@@ -505,6 +505,11 @@ ns:RegisterLocale("esES", {
     SLEEPBAG_OPT_PREVIEW = "Probar / Mover",
     SLEEPBAG_OPT_RESET_POS = "Restablecer posición",
 
+    -- Pausa automática al quedar AFK
+    OPTIONS_AUTO_PAUSE_AFK = "Pausar todos los cronómetros automáticamente al quedar AFK",
+    CHAT_AFK_PAUSED = "Todos los cronómetros pausados automáticamente (AFK).",
+    CHAT_AFK_RESUMED = "Cronómetros reanudados al volver de AFK.",
+
     -- Future Module Placeholders
     MODULE_REP_TITLE = "Reputación",
     MODULE_REP_SHORT = "Reputación",
