@@ -510,6 +510,23 @@ ns:RegisterLocale("esES", {
     CHAT_AFK_PAUSED = "Todos los cronómetros pausados automáticamente (AFK).",
     CHAT_AFK_RESUMED = "Cronómetros reanudados al volver de AFK.",
 
+    -- Alertas de Botín Valioso
+    LOOT_ALERT_TITLE = "¡Botín Valioso!",
+    LOOT_ALERT_NO_PRICE = "Objeto de alta calidad",
+    LOOT_ALERT_DRAG_HINT = "Arrastra para mover · Clic para cerrar",
+    LOOT_ALERT_OPT_SECTION = "Alertas de Botín Valioso",
+    LOOT_ALERT_OPT_ENABLE = "Mostrar alerta al lotear ítems valiosos",
+    LOOT_ALERT_OPT_SOUND = "Reproducir sonido",
+    LOOT_ALERT_OPT_MIN_VAL_FMT = "Valor mín.: %s",
+    LOOT_ALERT_OPT_VAL_OFF = "Solo calidad",
+    LOOT_ALERT_OPT_MIN_QUAL_FMT = "Calidad mín.: %s",
+    LOOT_ALERT_OPT_QUAL_OFF = "Solo valor",
+    LOOT_ALERT_OPT_QUAL_2 = "Poco común+",
+    LOOT_ALERT_OPT_QUAL_3 = "Raro+",
+    LOOT_ALERT_OPT_QUAL_4 = "Épico+",
+    LOOT_ALERT_OPT_TEST = "Probar alerta",
+    LOOT_ALERT_OPT_RESET_POS = "Restablecer pos.",
+
     -- Future Module Placeholders
     MODULE_REP_TITLE = "Reputación",
     MODULE_REP_SHORT = "Reputación",

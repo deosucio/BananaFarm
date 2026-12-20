@@ -4,6 +4,11 @@ Documento vivo para registrar, priorizar y evaluar futuras funcionalidades y mej
 
 ---
 
+## Publicado (v1.5.0)
+
+- [x] **Alertas de Botín Valioso (*Loot Drop Toast*)** (`UI/Toast.lua`, `Modules/Gold.lua`, `Core/Database.lua`, `UI/OptionsWindow.lua`)
+  - Notificación visual arrastrable + sonido opcional al lotear un ítem por encima de un umbral de valor (por defecto `>= 10g`) o calidad (por defecto `Raro+`), configurable en *Opciones → Oro*.
+
 ## Publicado (v1.4.2)
 
 - [x] **Pausa automática al quedar AFK** (`Core/Session.lua`, `Core/Database.lua`, `Core/Init.lua`, `UI/OptionsWindow.lua`)
@@ -34,8 +39,6 @@ Documento vivo para registrar, priorizar y evaluar futuras funcionalidades y mej
 ## Prioridad Media (Valor agregado y calidad de vida)
 
 ### Funcionalidades Nuevas
-- [ ] **Alertas de Botín Valioso (*Loot Drop Toast*)** (`UI/Toast.lua`, `Modules/Gold.lua`)
-  - Notificación visual + sonido opcional al lotear un ítem por encima de un umbral de valor (ej. `>= 10g` en AH) o calidad (Azul/Épico).
 - [ ] **Objetivos de Farmeo (por ítem, oro o tiempo)** (`Core/FarmSessions.lua`, `UI/FarmDetailWindow.lua`)
   - Fijar una meta dentro de una sesión de farmeo (ej. `20x Paño rúnico`, `50g` o `30 min`) con barra de progreso y alerta al completarla.
 
@@ -59,4 +62,4 @@ Documento vivo para registrar, priorizar y evaluar futuras funcionalidades y mej
 
 > Registrar aquí cualquier idea descartada junto con el motivo para no volver a considerarla en el futuro.
 
-- *(Ninguna todavía)*
+- **Auto-logout al aterrizar de un vuelo (grifo):** Descartada por restricción del motor de WoW. `Logout()` / `Quit()` son funciones protegidas por Blizzard que requieren un evento de hardware directo (clic o tecla del jugador en ese instante); un addon no puede desconectar al personaje automáticamente desde un evento o temporizador.

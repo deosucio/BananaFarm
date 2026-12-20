@@ -1126,6 +1126,109 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
             btnGoal:SetPoint("LEFT", btnMailbox, "RIGHT", 6, 0)
             y = y - 28
 
+            -- Valuable Loot Alert (Toast) Section
+            local hLootAlert = Track(CreateSectionHeader(page, pal, function() return ns.L["LOOT_ALERT_OPT_SECTION"] end))
+            hLootAlert:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            hLootAlert:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+            y = y - 24
+
+            local cbLootAlert = Track(CreateCheckbox(
+                page,
+                250,
+                pal,
+                function() return ns.L["LOOT_ALERT_OPT_ENABLE"] end,
+                function() return ns.DB:GetLootAlertConfig().enabled == true end,
+                function()
+                    local c = ns.DB:GetLootAlertConfig()
+                    c.enabled = not c.enabled
+                end
+            ))
+            cbLootAlert:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbLootSound = Track(CreateCheckbox(
+                page,
+                190,
+                pal,
+                function() return ns.L["LOOT_ALERT_OPT_SOUND"] end,
+                function() return ns.DB:GetLootAlertConfig().sound == true end,
+                function()
+                    local c = ns.DB:GetLootAlertConfig()
+                    c.sound = not c.sound
+                end
+            ))
+            cbLootSound:SetPoint("TOPLEFT", page, "TOPLEFT", 260, y)
+            y = y - 26
+
+            local btnMinVal = Track(CreateActionButton(page, 165, 22, pal, function()
+                local mg = tonumber(ns.DB:GetLootAlertConfig().minGold) or 0
+                local valStr = (mg > 0) and Format.Money(mg * 10000) or (ns.L["LOOT_ALERT_OPT_VAL_OFF"] or "Quality only")
+                return string.format(ns.L["LOOT_ALERT_OPT_MIN_VAL_FMT"] or "Min Value: %s", valStr)
+            end, function(btn)
+                local items = {}
+                for _, gVal in ipairs({ 1, 5, 10, 25, 50, 100, 0 }) do
+                    local goldNum = gVal
+                    local label = (goldNum > 0) and Format.Money(goldNum * 10000) or (ns.L["LOOT_ALERT_OPT_VAL_OFF"] or "Quality only")
+                    table.insert(items, {
+                        type = "radio",
+                        text = label,
+                        isChecked = function() return (tonumber(ns.DB:GetLootAlertConfig().minGold) or 0) == goldNum end,
+                        func = function()
+                            ns.DB:GetLootAlertConfig().minGold = goldNum
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnMinVal:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local btnMinQual = Track(CreateActionButton(page, 165, 22, pal, function()
+                local mq = tonumber(ns.DB:GetLootAlertConfig().minQuality) or 0
+                local qStr = (mq == 2 and (ns.L["LOOT_ALERT_OPT_QUAL_2"] or "Uncommon+"))
+                    or (mq == 3 and (ns.L["LOOT_ALERT_OPT_QUAL_3"] or "Rare+"))
+                    or (mq == 4 and (ns.L["LOOT_ALERT_OPT_QUAL_4"] or "Epic+"))
+                    or (ns.L["LOOT_ALERT_OPT_QUAL_OFF"] or "Value only")
+                return string.format(ns.L["LOOT_ALERT_OPT_MIN_QUAL_FMT"] or "Min Quality: %s", qStr)
+            end, function(btn)
+                local qDefs = {
+                    { val = 2, key = "LOOT_ALERT_OPT_QUAL_2", fb = "Uncommon+" },
+                    { val = 3, key = "LOOT_ALERT_OPT_QUAL_3", fb = "Rare+" },
+                    { val = 4, key = "LOOT_ALERT_OPT_QUAL_4", fb = "Epic+" },
+                    { val = 0, key = "LOOT_ALERT_OPT_QUAL_OFF", fb = "Value only" },
+                }
+                local items = {}
+                for _, def in ipairs(qDefs) do
+                    local qVal = def.val
+                    table.insert(items, {
+                        type = "radio",
+                        text = ns.L[def.key] or def.fb,
+                        isChecked = function() return (tonumber(ns.DB:GetLootAlertConfig().minQuality) or 0) == qVal end,
+                        func = function()
+                            ns.DB:GetLootAlertConfig().minQuality = qVal
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnMinQual:SetPoint("LEFT", btnMinVal, "RIGHT", 6, 0)
+
+            local btnTestLoot = Track(CreateActionButton(page, 115, 22, pal, function() return ns.L["LOOT_ALERT_OPT_TEST"] end, function()
+                if ns.Toast and ns.Toast.TestLoot then
+                    ns.Toast:TestLoot()
+                end
+            end))
+            btnTestLoot:SetPoint("LEFT", btnMinQual, "RIGHT", 6, 0)
+            y = y - 26
+
+            local btnResetLootPos = Track(CreateActionButton(page, 135, 20, pal, function() return ns.L["LOOT_ALERT_OPT_RESET_POS"] end, function()
+                if ns.Toast and ns.Toast.ResetLootPosition then
+                    ns.Toast:ResetLootPosition()
+                end
+            end))
+            btnResetLootPos:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            y = y - 28
+
             BuildModuleIndicatorsBlock(page, mod, pal, y)
         end
     end

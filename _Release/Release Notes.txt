@@ -1,5 +1,12 @@
 =======
 
+v1.5.0 — Valuable Loot Drop Alerts
++ Valuable Loot Drop Toast: Added a dedicated, draggable popup alert that appears whenever you loot an item meeting your configured gold threshold (default 10g) or minimum quality (default Rare+). Displays the item icon, quality-colored border, price source badge, formatted value, hover tooltip, click-to-dismiss, and an optional sound alert.
++ Gold Options Controls: Added Enable Alert, Play Sound, Min Value (1g / 5g / 10g / 25g / 50g / 100g / Quality only), Min Quality (Uncommon+ / Rare+ / Epic+ / Value only), Test Alert, and Reset Position controls under Options -> Gold.
+
+
+=======
+
 v1.4.2 — Auto-Pause All Timers on AFK
 + Auto-Pause on AFK: Automatically pauses all active timers (both main Session XP/Gold rates and any running Farm Session) when your character goes AFK, and resumes them automatically when you return. Manual pauses are always preserved.
 + General Options Toggle: Added "Auto-pause all timers when AFK" under Options -> General (enabled by default).

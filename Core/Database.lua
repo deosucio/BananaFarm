@@ -812,3 +812,50 @@ function DB:ResetSleepingBagPosition()
     cfg.xOfs = 0
     cfg.yOfs = 145
 end
+
+-- =============================================================================
+-- Valuable Loot Alert (Toast) Configuration
+-- =============================================================================
+
+function DB:GetLootAlertConfig()
+    self:Init()
+    if type(BananaFarmDB.lootAlert) ~= "table" then
+        BananaFarmDB.lootAlert = {}
+    end
+    local cfg = BananaFarmDB.lootAlert
+    if cfg.enabled == nil then
+        cfg.enabled = true
+    end
+    if cfg.sound == nil then
+        cfg.sound = true
+    end
+    if type(cfg.minGold) ~= "number" or cfg.minGold < 0 then
+        cfg.minGold = 10
+    end
+    if type(cfg.minQuality) ~= "number" or cfg.minQuality < 0 or cfg.minQuality > 5 then
+        cfg.minQuality = 3
+    end
+    if cfg.point == nil then
+        cfg.point = "TOP"
+        cfg.relativePoint = "TOP"
+        cfg.xOfs = 0
+        cfg.yOfs = -110
+    end
+    return cfg
+end
+
+function DB:SaveLootAlertPosition(point, relativePoint, xOfs, yOfs)
+    local cfg = self:GetLootAlertConfig()
+    cfg.point = point or "TOP"
+    cfg.relativePoint = relativePoint or point or "TOP"
+    cfg.xOfs = xOfs or 0
+    cfg.yOfs = yOfs or -110
+end
+
+function DB:ResetLootAlertPosition()
+    local cfg = self:GetLootAlertConfig()
+    cfg.point = "TOP"
+    cfg.relativePoint = "TOP"
+    cfg.xOfs = 0
+    cfg.yOfs = -110
+end

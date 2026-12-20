@@ -510,6 +510,23 @@ ns:RegisterLocale("enUS", {
     CHAT_AFK_PAUSED = "All timers paused automatically (AFK).",
     CHAT_AFK_RESUMED = "Timers resumed after returning from AFK.",
 
+    -- Valuable Loot Alerts
+    LOOT_ALERT_TITLE = "Valuable Loot!",
+    LOOT_ALERT_NO_PRICE = "High Quality Drop",
+    LOOT_ALERT_DRAG_HINT = "Drag to move · Click to dismiss",
+    LOOT_ALERT_OPT_SECTION = "Valuable Loot Alerts",
+    LOOT_ALERT_OPT_ENABLE = "Show alert on valuable loot",
+    LOOT_ALERT_OPT_SOUND = "Play sound",
+    LOOT_ALERT_OPT_MIN_VAL_FMT = "Min Value: %s",
+    LOOT_ALERT_OPT_VAL_OFF = "Quality only",
+    LOOT_ALERT_OPT_MIN_QUAL_FMT = "Min Quality: %s",
+    LOOT_ALERT_OPT_QUAL_OFF = "Value only",
+    LOOT_ALERT_OPT_QUAL_2 = "Uncommon+",
+    LOOT_ALERT_OPT_QUAL_3 = "Rare+",
+    LOOT_ALERT_OPT_QUAL_4 = "Epic+",
+    LOOT_ALERT_OPT_TEST = "Test Alert",
+    LOOT_ALERT_OPT_RESET_POS = "Reset Position",
+
     -- Future Module Placeholders
     MODULE_REP_TITLE = "Reputation",
     MODULE_REP_SHORT = "Reputation",

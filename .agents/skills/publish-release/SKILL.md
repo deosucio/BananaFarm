@@ -87,7 +87,10 @@ Use the upload script in `_Release/Upload Curseforge/upload_curseforge.py` (read
    - Automatically maps `## Interface:` values from `BananaFarmDev.toc` to CurseForge `gameVersions` IDs via `/api/game/versions`.
    - Uploads `_Release/Version/BananaFarm-<version>.zip` to `CURSEFORGE_PROJECT_ID` and `_Release/Version/XPTrackerForever-<version>.zip` to `CURSEFORGE_PROJECT_ID_XPTRACKER`, both with the `v<version>` changelog **plus the 3 previous version entries** from `_Release/Release Notes.txt` (`--previous-versions 3` by default) and display name `BananaFarm v<version>`.
    - Returns the published CurseForge File ID and URL for each project.
-4. **Note on Project Description:** CurseForge's Upload API uploads the ZIP and changelog, not the main project Description page. Remind the user to paste `_Release/Descriptions/curseforge-description-<version>.md` into **both** CurseForge project Description editors (treating both pages as Banana Farm) if it changed.
+4. **Update Project Description Pages on CurseForge (for `X.Y.0` releases):**
+   - CurseForge's Upload API only uploads the ZIP and changelog — it has no endpoint to update the main project Description page.
+   - Whenever `<version>` is a major or minor feature release (`MAJOR.MINOR.0`, i.e. `PATCH == 0` such as `1.5.0` or `2.0.0`), **delegate to the `browser` subagent** to update the main Description page on **both** CurseForge projects (`BananaFarm` / project ID `CURSEFORGE_PROJECT_ID` and `XPTrackerForever` / project ID `CURSEFORGE_PROJECT_ID_XPTRACKER`) via the CurseForge Author Dashboard (`https://authors.curseforge.com`), replacing the description with the full Markdown contents of `_Release/Descriptions/curseforge-description-<version>.md` and saving both. (If the browser is not signed in to CurseForge, pause and ask the user to log in, then resume the same browser subagent).
+   - For patch releases (`PATCH > 0`, e.g. `1.4.2`), skip updating the web Description pages unless the user explicitly asks for it.
 
 ### 7. Commit Release, Create Git Tag & Sync with GitHub
 
@@ -115,9 +118,10 @@ Verify all artifacts exist and are consistent:
 - `_Release/Release Notes.txt` contains the new `v<version>` entry at the top.
 - `BananaFarmDev.toc` and `Core/Init.lua` both match `<version>`.
 - CurseForge uploads succeeded for both projects (with File IDs & URLs) or dry-run is ready if awaiting confirmation.
+- For `MAJOR.MINOR.0` releases (`PATCH == 0`), both CurseForge project Description pages were updated via the `browser` subagent (or clearly noted if awaiting user login).
 - Release commit and `v<version>` git tag have been created and pushed to GitHub (`origin`).
 
 In your final response to the user:
 1. Provide clickable links to both generated ZIPs, the Description file, updated `_Release/Release Notes.txt`, and both CurseForge file URLs (once uploaded).
-2. Include the ready-to-paste CurseForge Release Note block (`v<version>` plus the 3 previous versions) in a fenced code block (as backup) and remind them if the main Description pages need updating on both CurseForge projects.
+2. Include the ready-to-paste CurseForge Release Note block (`v<version>` plus the 3 previous versions) in a fenced code block (as backup) and confirm whether both CurseForge Description pages were updated (for `X.Y.0` releases).
 3. Confirm the commit hash, `v<version>` tag, and that changes were pushed to GitHub.

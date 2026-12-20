@@ -1122,6 +1122,25 @@ function GoldModule:PLAYER_MONEY()
     end
 end
 
+local function GetLootItemMeta(itemLink)
+    local name, quality, icon
+    if C_Item and type(C_Item.GetItemInfo) == "function" then
+        local ok, n, _, q, _, _, _, _, _, _, tex = pcall(C_Item.GetItemInfo, itemLink)
+        if ok then
+            name, quality, icon = Readable(n), Readable(q), Readable(tex)
+        end
+    elseif type(GetItemInfo) == "function" then
+        local ok, n, _, q, _, _, _, _, _, _, tex = pcall(GetItemInfo, itemLink)
+        if ok then
+            name, quality, icon = Readable(n), Readable(q), Readable(tex)
+        end
+    end
+    if not name then
+        name = Readable(itemLink:match("%[(.-)%]")) or "Item"
+    end
+    return name, tonumber(quality) or 1, icon
+end
+
 function GoldModule:CHAT_MSG_LOOT(msg)
     if (ns.Session and ns.Session:IsPaused()) or (not self.sessionSegmentStart and (self.sessionAccumulated or 0) == 0) then
         return
@@ -1168,6 +1187,11 @@ function GoldModule:CHAT_MSG_LOOT(msg)
             if self.displayedTotalPerHour == 0 then
                 self:RecalculateRates()
             end
+        end
+
+        if ns.Toast and ns.Toast.EvaluateLootDrop then
+            local itemName, quality, icon = GetLootItemMeta(itemLink)
+            ns.Toast:EvaluateLootDrop(itemLink, qty, addedVal, usedSource or "vendor", itemName, quality, icon)
         end
 
         if ns.StackManager then
