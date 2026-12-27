@@ -332,7 +332,30 @@ function FarmSessions:GetRunRates(run, mode)
     return xph, gph
 end
 
-function FarmSessions:CreateAndStart(name, zoneOverride, subzoneOverride, isDungeon, instanceID)
+local function IsInBattleground()
+    if type(IsInInstance) ~= "function" then
+        return false
+    end
+    local inInstance, instanceType = IsInInstance()
+    return Readable(inInstance) == true and Readable(instanceType) == "pvp"
+end
+
+local function ParseFarmHonorMessage(msg)
+    msg = Readable(msg)
+    if type(msg) ~= "string" or msg == "" then
+        return 0
+    end
+    local amount = 0
+    for numStr in msg:gmatch("(%d+)") do
+        local n = tonumber(numStr)
+        if n and n > 0 then
+            amount = n
+        end
+    end
+    return amount
+end
+
+function FarmSessions:CreateAndStart(name, zoneOverride, subzoneOverride, isDungeon, instanceID, isBattleground)
     local fdb = self:GetDB()
 
     -- Single active farm rule: finish any previous running/paused run before starting a new one
@@ -368,12 +391,14 @@ function FarmSessions:CreateAndStart(name, zoneOverride, subzoneOverride, isDung
         levelEnd = level,
         status = "running",
         isDungeon = isDungeon and true or false,
+        isBattleground = (isBattleground == true) or (not isDungeon and IsInBattleground()),
         instanceID = instanceID,
         createdAt = nowEpoch,
         updatedAt = nowEpoch,
         segments = 1,
         elapsedSeconds = 0,
         xpGained = 0,
+        honorGained = 0,
         liquidEarned = 0,
         lootVendorCopper = 0,
         lootAhCopper = 0,
@@ -799,6 +824,24 @@ function FarmSessions:OnCombatXPGain(msg)
     end
 end
 
+function FarmSessions:OnHonorGain(msg)
+    -- Farm Session honor tracking runs strictly inside Battlegrounds
+    if not IsInBattleground() then
+        return
+    end
+    local run = self:GetActiveRun()
+    if not run or run.status ~= "running" then
+        return
+    end
+    local amount = ParseFarmHonorMessage(msg)
+    if amount > 0 then
+        run.isBattleground = true
+        run.honorGained = (run.honorGained or 0) + amount
+        run.updatedAt = GetNowEpoch()
+        self:NotifyChange()
+    end
+end
+
 function FarmSessions:CheckDungeonAutoOpen()
     if type(IsInInstance) ~= "function" then
         return
@@ -807,7 +850,10 @@ function FarmSessions:CheckDungeonAutoOpen()
     inInstance = Readable(inInstance)
     instanceType = Readable(instanceType)
 
-    if not inInstance or instanceType ~= "party" then
+    local isPartyDungeon = (inInstance and instanceType == "party")
+    local isBattleground = (inInstance and instanceType == "pvp")
+
+    if not isPartyDungeon and not isBattleground then
         local isGhost = type(UnitIsDeadOrGhost) == "function" and Readable(UnitIsDeadOrGhost("player"))
         if not isGhost then
             self.lastPromptedInstanceKey = nil
@@ -829,20 +875,19 @@ function FarmSessions:CheckDungeonAutoOpen()
         instName = self:GetCurrentZoneInfo()
     end
     if type(instName) ~= "string" or instName == "" then
-        instName = ns.L["FARM_DUNGEON_DEFAULT_NAME"] or "Dungeon"
+        instName = isBattleground and (ns.L["FARM_BG_DEFAULT_NAME"] or "Battleground") or (ns.L["FARM_DUNGEON_DEFAULT_NAME"] or "Dungeon")
     end
 
-    local instKey = tostring(instID or instName)
+    local instKey = (isBattleground and "bg:" or "dg:") .. tostring(instID or instName)
     if self.lastPromptedInstanceKey == instKey then
         return
     end
     self.lastPromptedInstanceKey = instKey
 
-    -- Respect active/paused farms: never interrupt a manual farm or a farm for this same dungeon.
-    -- Only prompt when switching to a different dungeon than the active dungeon farm.
+    -- Respect active/paused farms: never interrupt a manual farm or a farm for this same instance.
     local state, activeRun = self:GetActiveState()
     if (state == "running" or state == "paused") and activeRun then
-        if not activeRun.isDungeon then
+        if not activeRun.isDungeon and not activeRun.isBattleground then
             return
         end
         local sameByID = (activeRun.instanceID ~= nil and instID ~= nil and activeRun.instanceID == instID)
@@ -853,7 +898,7 @@ function FarmSessions:CheckDungeonAutoOpen()
     end
 
     if ns.FarmDetailWindow and ns.FarmDetailWindow.OpenPendingDungeon then
-        ns.FarmDetailWindow:OpenPendingDungeon(instName, instID)
+        ns.FarmDetailWindow:OpenPendingDungeon(instName, instID, isBattleground)
     end
 end
 
@@ -985,6 +1030,9 @@ function FarmSessions:Init()
     end)
     ns:RegisterEvent("CHAT_MSG_COMBAT_XP_GAIN", function(_, msg)
         self:OnCombatXPGain(msg)
+    end)
+    ns:RegisterEvent("CHAT_MSG_COMBAT_HONOR_GAIN", function(_, msg)
+        self:OnHonorGain(msg)
     end)
     ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", function()
         self:CheckDungeonAutoOpen()

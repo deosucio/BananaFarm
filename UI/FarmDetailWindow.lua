@@ -137,6 +137,18 @@ local METRIC_DEFS = {
         color = { 0.72, 0.80, 0.96 },
         format = function(ctx) return Format.Number(ctx.uniqueItems) end,
     },
+    {
+        key = "honor",
+        labelKey = "FARM_DETAIL_METRIC_HONOR",
+        color = { 1.00, 0.58, 0.60 },
+        format = function(ctx) return Format.Number(ctx.honorGained) end,
+    },
+    {
+        key = "hph",
+        labelKey = "FARM_DETAIL_METRIC_HPH",
+        color = { 1.00, 0.74, 0.74 },
+        format = function(ctx) return Format.Number(math.floor(ctx.hph + 0.5)) .. "/h" end,
+    },
 }
 
 local METRIC_DEFS_BY_KEY = {}
@@ -214,7 +226,8 @@ local function StartPendingDungeonNow(pending)
     if not pending or not ns.FarmSessions then
         return
     end
-    local run = ns.FarmSessions:CreateAndStart(pending.name, pending.zone, "", true, pending.instanceID)
+    local isBG = pending.isBattleground and true or false
+    local run = ns.FarmSessions:CreateAndStart(pending.name, pending.zone, "", not isBG, pending.instanceID, isBG)
     FarmDetailWindow.pendingDungeon = nil
     if run then
         FarmDetailWindow.viewingRunId = run.id
@@ -842,7 +855,7 @@ function FarmDetailWindow:OnSecondaryAction()
     end
 end
 
-function FarmDetailWindow:OpenPendingDungeon(instanceName, instanceID)
+function FarmDetailWindow:OpenPendingDungeon(instanceName, instanceID, isBattleground)
     local frame = EnsureFrame()
     if not frame then
         return
@@ -851,6 +864,7 @@ function FarmDetailWindow:OpenPendingDungeon(instanceName, instanceID)
         name = instanceName,
         zone = instanceName,
         instanceID = instanceID,
+        isBattleground = isBattleground and true or false,
     }
     self.viewingRunId = nil
     self.lootScrollOffset = 0
@@ -1058,18 +1072,36 @@ function FarmDetailWindow:Refresh()
         xpPerMob = (mobsKilled > 0) and (xpGained / mobsKilled) or 0,
         lootCount = lootCount,
         uniqueItems = uniqueItems,
+        honorGained = (run and run.honorGained) or 0,
+        hph = (elapsed >= 1 and run and (run.honorGained or 0) > 0) and ((run.honorGained or 0) / hours) or 0,
     }
+
+    local isBattlegroundRun = (pending and pending.isBattleground == true)
+        or (run and (run.isBattleground == true or (run.honorGained or 0) > 0))
 
     local selectedKeys = ns.DB:GetFarmDetailMetrics()
     local activeDefs = {}
-    for _, key in ipairs(selectedKeys) do
-        local def = METRIC_DEFS_BY_KEY[key]
-        if def then
-            -- Auto-hide default XP metrics at max level only if user hasn't explicitly customized stats
-            if not (not cfg.metricsCustomized and hideXP and (key == "xp" or key == "xph")) then
+    if isBattlegroundRun and not cfg.metricsCustomized then
+        -- In Battlegrounds, show Honor & Honor/h first by default
+        local bgDefaults = { "honor", "hph", "goldTotal", "gph", "mobs", "items" }
+        for _, key in ipairs(bgDefaults) do
+            local def = METRIC_DEFS_BY_KEY[key]
+            if def then
                 table.insert(activeDefs, def)
-                if #activeDefs >= MAX_DISPLAY_METRICS then
-                    break
+            end
+        end
+    else
+        for _, key in ipairs(selectedKeys) do
+            local def = METRIC_DEFS_BY_KEY[key]
+            if def then
+                -- Hide Honor metrics outside Battleground runs, and auto-hide default XP metrics at max level
+                local skipHonor = (not isBattlegroundRun) and (key == "honor" or key == "hph")
+                local skipXP = (not cfg.metricsCustomized and hideXP and (key == "xp" or key == "xph"))
+                if not skipHonor and not skipXP then
+                    table.insert(activeDefs, def)
+                    if #activeDefs >= MAX_DISPLAY_METRICS then
+                        break
+                    end
                 end
             end
         end

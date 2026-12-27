@@ -4,6 +4,13 @@ Documento vivo para registrar, priorizar y evaluar futuras funcionalidades y mej
 
 ---
 
+## Publicado (v1.6.0)
+
+- [x] **Módulo de Honor (PvP)** (`Modules/Honor.lua`, `Core/FarmSessions.lua`, `UI/FarmDetailWindow.lua`, `UI/OptionsWindow.lua`)
+  - Tarjeta modular (visible por defecto, desactivable con clic derecho) con Honor/h, Honor de sesión, HKs, Honor actual (Monedas) y Meta de honor; seguimiento de honor en Farm Sessions exclusivamente dentro de Campos de Batalla.
+- [x] **Módulo de Reputación** (`Modules/Reputation.lua`, `UI/OptionsWindow.lua`, `UI/Theme.lua`)
+  - Tarjeta modular opcional (desactivada por defecto) con Rep/h, Rep de sesión, facción seguida, nivel/progreso, restante y tiempo estimado al siguiente rango, promedio por acción y Meta de reputación.
+
 ## Publicado (v1.5.0)
 
 - [x] **Alertas de Botín Valioso (*Loot Drop Toast*)** (`UI/Toast.lua`, `Modules/Gold.lua`, `Core/Database.lua`, `UI/OptionsWindow.lua`)
@@ -22,8 +29,6 @@ Documento vivo para registrar, priorizar y evaluar futuras funcionalidades y mej
 - [ ] **Tracker de Límite de Mazmorras (5 instancias / hora)**
   - Contador automático de instancias visitadas en los últimos 60 minutos (`3/5`) y temporizador de liberación del cupo más antiguo.
   - Badge compacto en Farm Sessions / Farm Detail HUD + aviso al acercarse al límite (`4/5` o `5/5`).
-- [ ] **Módulo de Reputación (`Modules/Reputation.lua`)**
-  - Tarjeta modular en el HUD principal (ya reservada en `BananaFarmDev.toc` y `Locales/`): Reputación/h, Reputación de sesión, restante para el próximo rango / Exaltado, y estimación de muertes/entregas faltantes.
 
 ### Mejoras a Funcionalidades Actuales
 - [ ] **Farm Detail HUD — Mejoras de Botín y Vista Minimizada** (`UI/FarmDetailWindow.lua`)

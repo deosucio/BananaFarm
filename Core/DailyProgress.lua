@@ -754,6 +754,10 @@ function DailyProgress:OnHonorGain(msg)
     local amount = ParseHonorMessageAmount(msg)
     local now = GetTime()
     if amount > 0 then
+        local entry = self:GetOrCreateTodayEntry()
+        if entry then
+            entry.honor = (entry.honor or 0) + amount
+        end
         local attached = false
         for i = #self.recentKillRecords, 1, -1 do
             local item = self.recentKillRecords[i]

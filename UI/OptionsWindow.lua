@@ -294,8 +294,10 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
 
     local tabDefs = {
         { id = "general", labelKey = "MENU_GENERAL", palette = Theme.PALETTES.blue },
-        { id = "xp", labelKey = "MODULE_XP_TITLE", palette = Theme.PALETTES.xp },
-        { id = "gold", labelKey = "MODULE_GOLD_TITLE", palette = Theme.PALETTES.gold },
+        { id = "xp", labelKey = "MODULE_XP_SHORT", palette = Theme.PALETTES.xp },
+        { id = "gold", labelKey = "MODULE_GOLD_SHORT", palette = Theme.PALETTES.gold },
+        { id = "honor", labelKey = "MODULE_HONOR_SHORT", palette = Theme.PALETTES.honor },
+        { id = "reputation", labelKey = "MODULE_REP_TITLE", palette = Theme.PALETTES.reputation },
     }
 
     -- Content container below tabs
@@ -339,11 +341,12 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
     end
 
     instance.pageScrolls = {}
-    local tabWidth = (#tabDefs > 3) and 118 or 148
+    local tabGap = (#tabDefs >= 5) and 5 or 6
+    local tabWidth = math.floor(((WINDOW_WIDTH - 24) - ((#tabDefs - 1) * tabGap)) / #tabDefs)
     for i, def in ipairs(tabDefs) do
         local tabBtn = CreateFrame("Button", nil, tabBar)
         tabBtn:SetSize(tabWidth, 24)
-        tabBtn:SetPoint("LEFT", tabBar, "LEFT", (i - 1) * (tabWidth + 6), 0)
+        tabBtn:SetPoint("LEFT", tabBar, "LEFT", (i - 1) * (tabWidth + tabGap), 0)
         tabBtn:RegisterForClicks("LeftButtonUp")
 
         local label = tabBtn:CreateFontString(nil, "OVERLAY")
@@ -1227,6 +1230,162 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 end
             end))
             btnResetLootPos:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            y = y - 28
+
+            BuildModuleIndicatorsBlock(page, mod, pal, y)
+        end
+    end
+
+    -- =========================================================================
+    -- TAB 4: HONOR (PvP)
+    -- =========================================================================
+    do
+        local page = instance.pages.honor
+        local mod = ns:GetModule("honor")
+        local pal = Theme.PALETTES.honor
+        if page and mod then
+            local y = 0
+            local cbEnable = Track(CreateCheckbox(
+                page,
+                145,
+                pal,
+                function() return ns.L["MENU_ENABLE_MODULE"] end,
+                function() return ns.DB:IsModuleEnabled("honor") end,
+                function() ns.DB:ToggleModule("honor") end
+            ))
+            cbEnable:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbMin = Track(CreateCheckbox(
+                page,
+                145,
+                pal,
+                function() return ns.L["MENU_MINIMIZE_MODULE"] end,
+                function() return ns.DB:IsModuleMinimized("honor") end,
+                function() ns.DB:ToggleModuleMinimized("honor") end
+            ))
+            cbMin:SetPoint("TOPLEFT", page, "TOPLEFT", 155, y)
+
+            local btnResetHonor = Track(CreateActionButton(page, 150, 20, pal, function() return ns.L["HONOR_MENU_RESET_SESSION"] end, function()
+                mod:ResetSession(false)
+            end))
+            btnResetHonor:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+            y = y - 26
+
+            local btnHonorGoal = Track(CreateActionButton(page, 226, 22, pal, function()
+                local goal = mod:GetGoalHonor()
+                local goalStr = (goal > 0) and Format.Number(goal) or (ns.L["HONOR_GOAL_NOT_SET"] or "Not set")
+                return (ns.L["HONOR_MENU_GOAL"] or "Honor Goal") .. ": " .. goalStr
+            end, function(btn)
+                local items = {
+                    {
+                        type = "button",
+                        text = ns.L["HONOR_MENU_SET_CUSTOM_GOAL"] or "Set Custom Goal...",
+                        func = function() mod:OpenGoalPrompt() end,
+                    },
+                    { type = "divider" },
+                }
+                for _, preset in ipairs({ 1000, 2500, 5000, 10000, 15000, 25000 }) do
+                    local pVal = preset
+                    table.insert(items, {
+                        type = "radio",
+                        text = Format.Number(pVal),
+                        isChecked = function() return mod:GetGoalHonor() == pVal end,
+                        func = function()
+                            mod:SetGoalHonor(pVal, true)
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                table.insert(items, { type = "divider" })
+                table.insert(items, {
+                    type = "button",
+                    text = ns.L["HONOR_MENU_CLEAR_GOAL"] or "Clear Honor Goal",
+                    func = function()
+                        mod:SetGoalHonor(0, true)
+                        OptionsWindow:Refresh()
+                    end,
+                })
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnHonorGoal:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            y = y - 28
+
+            BuildModuleIndicatorsBlock(page, mod, pal, y)
+        end
+    end
+
+    -- =========================================================================
+    -- TAB 5: REPUTATION
+    -- =========================================================================
+    do
+        local page = instance.pages.reputation
+        local mod = ns:GetModule("reputation")
+        local pal = Theme.PALETTES.reputation
+        if page and mod then
+            local y = 0
+            local cbEnable = Track(CreateCheckbox(
+                page,
+                145,
+                pal,
+                function() return ns.L["MENU_ENABLE_MODULE"] end,
+                function() return ns.DB:IsModuleEnabled("reputation") end,
+                function() ns.DB:ToggleModule("reputation") end
+            ))
+            cbEnable:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+
+            local cbMin = Track(CreateCheckbox(
+                page,
+                145,
+                pal,
+                function() return ns.L["MENU_MINIMIZE_MODULE"] end,
+                function() return ns.DB:IsModuleMinimized("reputation") end,
+                function() ns.DB:ToggleModuleMinimized("reputation") end
+            ))
+            cbMin:SetPoint("TOPLEFT", page, "TOPLEFT", 155, y)
+
+            local btnResetRep = Track(CreateActionButton(page, 165, 20, pal, function() return ns.L["REP_MENU_RESET_SESSION"] end, function()
+                mod:ResetSession(false)
+            end))
+            btnResetRep:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y)
+            y = y - 26
+
+            local btnRepGoal = Track(CreateActionButton(page, 226, 22, pal, function()
+                local goal = mod:GetGoalRep()
+                local goalStr = (goal > 0) and Format.Number(goal) or (ns.L["REP_GOAL_NOT_SET"] or "Not set")
+                return (ns.L["REP_MENU_GOAL"] or "Reputation Goal") .. ": " .. goalStr
+            end, function(btn)
+                local items = {
+                    {
+                        type = "button",
+                        text = ns.L["REP_MENU_SET_CUSTOM_GOAL"] or "Set Custom Goal...",
+                        func = function() mod:OpenGoalPrompt() end,
+                    },
+                    { type = "divider" },
+                }
+                for _, preset in ipairs({ 1000, 3000, 6000, 12000, 21000 }) do
+                    local pVal = preset
+                    table.insert(items, {
+                        type = "radio",
+                        text = Format.Number(pVal),
+                        isChecked = function() return mod:GetGoalRep() == pVal end,
+                        func = function()
+                            mod:SetGoalRep(pVal, true)
+                            OptionsWindow:Refresh()
+                        end,
+                    })
+                end
+                table.insert(items, { type = "divider" })
+                table.insert(items, {
+                    type = "button",
+                    text = ns.L["REP_MENU_CLEAR_GOAL"] or "Clear Reputation Goal",
+                    func = function()
+                        mod:SetGoalRep(0, true)
+                        OptionsWindow:Refresh()
+                    end,
+                })
+                ns.Menu:Open(btn, items, true, pal)
+            end))
+            btnRepGoal:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
             y = y - 28
 
             BuildModuleIndicatorsBlock(page, mod, pal, y)
