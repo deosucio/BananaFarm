@@ -2,7 +2,7 @@
 ## Title: Banana Farm
 ## Notes: Modular farming tracker for Farm Sessions, Gold/h, Loot Valuation, Daily Progress, and XP / Quest XP.
 ## Author: jp
-## Version: 1.6.0
+## Version: 2.0.0
 ## IconTexture: Interface\AddOns\BananaFarm\Media\Icon
 ## OptionalDeps: XPTrackerForever, TradeSkillMaster, Auctionator, Auc-Advanced
 ## SavedVariables: BananaFarmDB, XPTrackerForeverDB
@@ -22,6 +22,8 @@ Core\Database.lua
 Core\Session.lua
 Core\FarmSessions.lua
 Core\DailyProgress.lua
+Core\Ledger.lua
+Core\LootLedger.lua
 Core\QuestXP.lua
 Core\SlashCommands.lua
 
@@ -34,6 +36,7 @@ UI\OptionsWindow.lua
 UI\LootLogWindow.lua
 UI\FarmWindow.lua
 UI\FarmDetailWindow.lua
+UI\HubPages.lua
 UI\ProgressWindow.lua
 UI\XPBar.lua
 UI\SleepingBagTimer.lua

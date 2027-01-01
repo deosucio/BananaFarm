@@ -1,7 +1,7 @@
 local addonName, ns = ...
 
 ns.addonName = addonName
-ns.VERSION = "1.6.0"
+ns.VERSION = "2.0.0"
 
 local function IsAddonInstalledAndEnabled(name)
     local playerName = type(UnitName) == "function" and UnitName("player") or nil
@@ -225,6 +225,12 @@ ns:RegisterEvent("ADDON_LOADED", function(_, loadedName)
     if ns.DailyProgress then
         ns.DailyProgress:Init()
     end
+    if ns.Ledger then
+        ns.Ledger:Init()
+    end
+    if ns.LootLedger then
+        ns.LootLedger:Init()
+    end
     if ns.QuestXP then
         ns.QuestXP:Init()
     end
@@ -259,6 +265,9 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadin
     end
     if ns.DailyProgress then
         ns.DailyProgress:OnEnteringWorld()
+    end
+    if ns.Ledger then
+        ns.Ledger:OnEnteringWorld()
     end
     if ns.QuestXP then
         ns.QuestXP:OnEnteringWorld()

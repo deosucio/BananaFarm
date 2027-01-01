@@ -608,6 +608,10 @@ local function EnsureFrame()
         FarmDetailWindow:Refresh()
     end)
     frame.lootBox = lootBox
+    frame.lootScrollBar = Theme:CreateScrollBar(lootBox, pal.accent, function(newOffset)
+        FarmDetailWindow.lootScrollOffset = newOffset
+        FarmDetailWindow:Refresh()
+    end)
 
     local emptyLoot = lootBox:CreateFontString(nil, "OVERLAY")
     Theme:ApplyFont(emptyLoot, 0.52, 0.56, 0.62, 10)
@@ -1179,6 +1183,10 @@ function FarmDetailWindow:Refresh()
     if self.lootScrollOffset > maxScroll then
         self.lootScrollOffset = maxScroll
     end
+    if frame.lootScrollBar then
+        frame.lootScrollBar:Update(self.lootScrollOffset, visibleRowCap, #sortedLoot)
+    end
+    local rowRightPad = (maxScroll > 0) and -10 or 0
 
     if #sortedLoot == 0 then
         frame.emptyLoot:SetText(L["FARM_DETAIL_NO_LOOT"])
@@ -1192,6 +1200,9 @@ function FarmDetailWindow:Refresh()
             local row = frame.lootRows[i]
             local item = (i <= visibleRowCap) and sortedLoot[i + self.lootScrollOffset] or nil
             if item then
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", frame.lootBox, "TOPLEFT", 0, -((i - 1) * LOOT_ROW_H))
+                row:SetPoint("TOPRIGHT", frame.lootBox, "TOPRIGHT", rowRightPad, -((i - 1) * LOOT_ROW_H))
                 local qCol = QUALITY_COLORS[item.quality or 1] or QUALITY_COLORS[1]
                 row.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                 row.nameText:SetText(item.name or "Item")

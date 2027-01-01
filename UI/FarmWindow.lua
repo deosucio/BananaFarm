@@ -6,6 +6,9 @@ local Format = ns.Format
 local FarmWindow = {
     frame = nil,
     cachedRuns = {},
+    activeView = "sessions", -- "sessions" | "zones"
+    zonesSortBy = "avgGph",
+    zonesScroll = 0,
     hScroll = 0,
     vScroll = 0,
     tableContentWidth = 828,
@@ -729,10 +732,53 @@ local function EnsureFrame()
 
     yCursor = yCursor - ACTIVE_BAR_H
 
-    -- 4. Filter & Valuation Toolbar
+    -- 4. View Tabs (Sessions | Best Zones) + Filter Pills (Char | Loot Mode)
     local toolbarY = yCursor - 14
 
-    local charFilterBtn = CreateFlatButton(frame, 170, 20, Theme.COLORS.HEADER_BLUE, function(btn)
+    local function CreateFilterPill(parent, width, height, onClick)
+        local btn = CreateFrame("Button", nil, parent)
+        btn:SetSize(width, height)
+        btn:RegisterForClicks("LeftButtonUp")
+        Theme:ApplyCardStyle(btn, 0.85, 0.42, { 0.48, 0.56, 0.68 }, { 0.055, 0.068, 0.09 })
+        local hover = Theme:CreateSolidTexture(btn, "HIGHLIGHT", 0.65, 0.78, 0.95, 0.14)
+        hover:SetAllPoints(btn)
+
+        local lbl = btn:CreateFontString(nil, "OVERLAY")
+        Theme:ApplyFont(lbl, 0.88, 0.92, 0.98, 10)
+        Theme:SetSingleLine(lbl)
+        lbl:SetPoint("LEFT", btn, "LEFT", 7, 0)
+        lbl:SetPoint("RIGHT", btn, "RIGHT", -15, 0)
+        lbl:SetJustifyH("LEFT")
+        btn.label = lbl
+
+        local arrow = btn:CreateFontString(nil, "OVERLAY")
+        Theme:ApplyFont(arrow, 0.65, 0.75, 0.88, 9)
+        arrow:SetPoint("RIGHT", btn, "RIGHT", -5, 0)
+        arrow:SetText("v")
+        btn.arrow = arrow
+
+        btn:SetScript("OnClick", function(self)
+            if onClick then onClick(self) end
+        end)
+        return btn
+    end
+
+    local viewSessionsBtn = CreateFlatButton(frame, 92, 20, Theme.COLORS.HEADER_BLUE, function()
+        FarmWindow.activeView = "sessions"
+        FarmWindow:Refresh()
+    end)
+    viewSessionsBtn:SetPoint("LEFT", frame, "TOPLEFT", 10, toolbarY)
+    frame.viewSessionsBtn = viewSessionsBtn
+
+    local viewZonesBtn = CreateFlatButton(frame, 108, 20, Theme.COLORS.ACCENT_GREEN, function()
+        FarmWindow.activeView = "zones"
+        FarmWindow.zonesScroll = 0
+        FarmWindow:Refresh()
+    end)
+    viewZonesBtn:SetPoint("LEFT", viewSessionsBtn, "RIGHT", 5, 0)
+    frame.viewZonesBtn = viewZonesBtn
+
+    local charFilterBtn = CreateFilterPill(frame, 158, 20, function(btn)
         if not ns.FarmSessions or not ns.Menu then
             return
         end
@@ -768,15 +814,15 @@ local function EnsureFrame()
         end
         ns.Menu:Open(btn, items, false)
     end)
-    charFilterBtn:SetPoint("LEFT", frame, "TOPLEFT", 10, toolbarY)
+    charFilterBtn:SetPoint("LEFT", viewZonesBtn, "RIGHT", 18, 0)
     frame.charFilterBtn = charFilterBtn
 
-    local priceModeBtn = CreateFlatButton(frame, 138, 20, Theme.COLORS.GOLD_YELLOW, function()
+    local priceModeBtn = CreateFilterPill(frame, 128, 20, function()
         if ns.FarmSessions then
             ns.FarmSessions:TogglePriceMode()
         end
     end)
-    priceModeBtn:SetPoint("LEFT", charFilterBtn, "RIGHT", 8, 0)
+    priceModeBtn:SetPoint("LEFT", charFilterBtn, "RIGHT", 6, 0)
     frame.priceModeBtn = priceModeBtn
 
     local countText = frame:CreateFontString(nil, "OVERLAY")
@@ -848,6 +894,122 @@ local function EnsureFrame()
     rowsScroll:SetScrollChild(rowsContent)
     frame.rowsContent = rowsContent
     frame.rows = {}
+
+    -- Best Zones Ranked Panel (shares tableArea space when activeView == "zones")
+    local zonesPanel = CreateFrame("Frame", nil, tableArea)
+    zonesPanel:SetAllPoints(tableArea)
+    zonesPanel:Hide()
+    frame.zonesPanel = zonesPanel
+
+    local zHdr = CreateFrame("Frame", nil, zonesPanel)
+    zHdr:SetHeight(COL_HEADER_H)
+    zHdr:SetPoint("TOPLEFT", zonesPanel, "TOPLEFT", 0, 0)
+    zHdr:SetPoint("TOPRIGHT", zonesPanel, "TOPRIGHT", 0, 0)
+    local zHdrBg = Theme:CreateSolidTexture(zHdr, "BACKGROUND", 0.08, 0.11, 0.14, 0.85)
+    zHdrBg:SetAllPoints(zHdr)
+
+    local ZONE_COLS = {
+        { key = "zone", labelKey = "FARM_ZONE_COL_ZONE", x = 8, w = 265, align = "LEFT" },
+        { key = "runs", labelKey = "FARM_ZONE_COL_RUNS", x = 278, w = 54, align = "RIGHT" },
+        { key = "totalElapsed", labelKey = "FARM_ZONE_COL_TIME", x = 338, w = 86, align = "RIGHT" },
+        { key = "avgXph", labelKey = "FARM_ZONE_COL_AVG_XPH", x = 430, w = 110, align = "RIGHT" },
+        { key = "avgGph", labelKey = "FARM_ZONE_COL_AVG_GPH", x = 546, w = 132, align = "RIGHT" },
+        { key = "totalGold", labelKey = "FARM_ZONE_COL_TOTAL_GOLD", x = 684, w = 128, align = "RIGHT" },
+    }
+    frame.zoneColDefs = ZONE_COLS
+    frame.zoneColBtns = {}
+    for i, col in ipairs(ZONE_COLS) do
+        local cBtn = CreateFrame("Button", nil, zHdr)
+        cBtn:SetSize(col.w, COL_HEADER_H)
+        cBtn:SetPoint("LEFT", zHdr, "LEFT", col.x, 0)
+        local hl = Theme:CreateSolidTexture(cBtn, "HIGHLIGHT", Theme.COLORS.ACCENT_GREEN[1], Theme.COLORS.ACCENT_GREEN[2], Theme.COLORS.ACCENT_GREEN[3], 0.18)
+        hl:SetAllPoints(cBtn)
+        local sKey = col.key
+        cBtn:SetScript("OnClick", function()
+            FarmWindow.zonesSortBy = sKey
+            FarmWindow.zonesScroll = 0
+            FarmWindow:Refresh()
+        end)
+        local lbl = cBtn:CreateFontString(nil, "OVERLAY")
+        Theme:ApplyFont(lbl, Theme.COLORS.ACCENT_GREEN[1], Theme.COLORS.ACCENT_GREEN[2], Theme.COLORS.ACCENT_GREEN[3], 11)
+        Theme:SetSingleLine(lbl)
+        lbl:SetAllPoints(cBtn)
+        lbl:SetJustifyH(col.align)
+        cBtn.label = lbl
+        cBtn.colDef = col
+        frame.zoneColBtns[i] = cBtn
+    end
+
+    local zBody = CreateFrame("Frame", nil, zonesPanel)
+    zBody:SetPoint("TOPLEFT", zHdr, "BOTTOMLEFT", 0, -2)
+    zBody:SetPoint("BOTTOMRIGHT", zonesPanel, "BOTTOMRIGHT", 0, 0)
+    zBody:EnableMouseWheel(true)
+    zBody:SetScript("OnMouseWheel", function(_, delta)
+        if delta > 0 then
+            FarmWindow.zonesScroll = math.max(0, FarmWindow.zonesScroll - 2)
+        else
+            FarmWindow.zonesScroll = FarmWindow.zonesScroll + 2
+        end
+        FarmWindow:Refresh()
+    end)
+    frame.zonesBody = zBody
+
+    frame.zonesScrollBar = Theme:CreateScrollBar(zBody, Theme.COLORS.ACCENT_GREEN, function(newOffset)
+        FarmWindow.zonesScroll = newOffset
+        FarmWindow:Refresh()
+    end)
+
+    local zEmpty = zBody:CreateFontString(nil, "OVERLAY")
+    Theme:ApplyFont(zEmpty, 0.58, 0.64, 0.72, 11)
+    zEmpty:SetPoint("CENTER", zBody, "CENTER", 0, 0)
+    frame.zonesEmpty = zEmpty
+
+    frame.zoneRows = {}
+    for i = 1, 20 do
+        local row = CreateFrame("Frame", nil, zBody)
+        row:SetHeight(ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", zBody, "TOPLEFT", 0, -((i - 1) * ROW_HEIGHT))
+        row:SetPoint("TOPRIGHT", zBody, "TOPRIGHT", -8, -((i - 1) * ROW_HEIGHT))
+        row:EnableMouse(true)
+
+        local bg = Theme:CreateSolidTexture(row, "BACKGROUND", 0.07, 0.08, 0.10, (i % 2 == 0) and 0.42 or 0.22)
+        bg:SetAllPoints(row)
+        local hl = Theme:CreateSolidTexture(row, "HIGHLIGHT", Theme.COLORS.ACCENT_GREEN[1], Theme.COLORS.ACCENT_GREEN[2], Theme.COLORS.ACCENT_GREEN[3], 0.14)
+        hl:SetAllPoints(row)
+
+        row.cols = {}
+        for j, col in ipairs(ZONE_COLS) do
+            local fs = row:CreateFontString(nil, "OVERLAY")
+            Theme:ApplyFont(fs, 0.92, 0.92, 0.92, 11)
+            Theme:SetSingleLine(fs)
+            fs:SetPoint("LEFT", row, "LEFT", col.x, 0)
+            fs:SetWidth(col.w)
+            fs:SetJustifyH(col.align)
+            row.cols[j] = fs
+        end
+
+        row:SetScript("OnEnter", function(self)
+            local z = self.zoneData
+            if not z or not GameTooltip then return end
+            local L = ns.L
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:ClearLines()
+            GameTooltip:AddLine(z.zone or "--", 0.42, 0.95, 0.55)
+            GameTooltip:AddDoubleLine(L["FARM_ZONE_COL_RUNS"] or "Runs:", tostring(z.runs or 0), 0.78, 0.84, 0.90, 1, 1, 1)
+            GameTooltip:AddDoubleLine(L["FARM_ZONE_COL_TIME"] or "Total Time:", Format.Time(z.totalElapsed or 0), 0.78, 0.84, 0.90, 1, 1, 1)
+            GameTooltip:AddDoubleLine(L["FARM_ZONE_COL_AVG_GPH"] or "Avg Gold/h:", Format.Money(z.avgGph or 0), 0.78, 0.84, 0.90, 1.00, 0.84, 0.30)
+            GameTooltip:AddDoubleLine(L["FARM_ZONE_TT_BEST_GPH"] or "Best Run Gold/h:", Format.Money(math.floor((z.bestGph or 0) + 0.5)), 0.78, 0.84, 0.90, 1.00, 0.92, 0.45)
+            GameTooltip:AddDoubleLine(L["FARM_ZONE_COL_AVG_XPH"] or "Avg XP/h:", Format.Number(z.avgXph or 0), 0.78, 0.84, 0.90, 0.55, 0.95, 0.65)
+            GameTooltip:AddDoubleLine(L["FARM_ZONE_TT_MOBS_ITEMS"] or "Mobs / Items:", string.format("%s / %s", Format.Number(z.totalMobs or 0), Format.Number(z.totalItems or 0)), 0.78, 0.84, 0.90, 0.90, 0.92, 0.96)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+
+        row:Hide()
+        frame.zoneRows[i] = row
+    end
 
     -- Empty state text
     local emptyText = tableArea:CreateFontString(nil, "OVERLAY")
@@ -1255,6 +1417,84 @@ function FarmWindow:Refresh()
     else
         frame.priceModeBtn.label:SetText(L["FARM_PRICE_MODE_AH"])
     end
+
+    if frame.viewSessionsBtn and frame.viewZonesBtn then
+        frame.viewSessionsBtn.label:SetText(L["FARM_VIEW_SESSIONS"] or "Sessions")
+        frame.viewZonesBtn.label:SetText(L["FARM_VIEW_BEST_ZONES"] or "Best Zones")
+        local isZones = (self.activeView == "zones")
+        frame.viewSessionsBtn:SetAccent(isZones and { 0.45, 0.52, 0.62 } or Theme.COLORS.HEADER_BLUE)
+        frame.viewZonesBtn:SetAccent(isZones and Theme.COLORS.ACCENT_GREEN or { 0.45, 0.52, 0.62 })
+    end
+
+    if self.activeView == "zones" and frame.zonesPanel then
+        frame.headerScroll:Hide()
+        frame.rowsScroll:Hide()
+        if frame.vScrollBar then frame.vScrollBar:Hide() end
+        if frame.hScrollBar then frame.hScrollBar:Hide() end
+        frame.zonesPanel:Show()
+
+        for _, cBtn in ipairs(frame.zoneColBtns) do
+            local def = cBtn.colDef
+            local base = L[def.labelKey] or def.key
+            if self.zonesSortBy == def.key then
+                cBtn.label:SetText(base .. " v")
+            else
+                cBtn.label:SetText(base)
+            end
+        end
+
+        local zones = fs:GetBestZonesSummary(mode, filterChar, self.zonesSortBy)
+        frame.countText:SetText(string.format(L["FARM_ZONES_COUNT_FMT"] or "%d zones ranked", #zones))
+
+        local bodyH = math.max(ROW_HEIGHT, frame.zonesBody:GetHeight() or 220)
+        local visibleCap = math.max(1, math.min(20, math.floor(bodyH / ROW_HEIGHT)))
+        local maxScroll = math.max(0, #zones - visibleCap)
+        if self.zonesScroll > maxScroll then
+            self.zonesScroll = maxScroll
+        end
+        if frame.zonesScrollBar then
+            frame.zonesScrollBar:Update(self.zonesScroll, visibleCap, #zones)
+        end
+
+        if #zones == 0 then
+            frame.zonesEmpty:SetText(L["FARM_ZONES_EMPTY"] or "No farm sessions recorded yet.")
+            frame.zonesEmpty:Show()
+            for i = 1, #frame.zoneRows do frame.zoneRows[i]:Hide() end
+        else
+            frame.zonesEmpty:Hide()
+            for i = 1, #frame.zoneRows do
+                local row = frame.zoneRows[i]
+                local idx = i + self.zonesScroll
+                local z = (i <= visibleCap) and zones[idx] or nil
+                if z then
+                    row.zoneData = z
+                    local rankTag = (idx == 1 and "|cffffd700#1|r ")
+                        or (idx == 2 and "|cffcfd8dc#2|r ")
+                        or (idx == 3 and "|cffcd7f32#3|r ")
+                        or ("|cff778899#" .. idx .. "|r ")
+                    row.cols[1]:SetText(rankTag .. (z.zone or "--"))
+                    row.cols[2]:SetText(tostring(z.runs or 0))
+                    row.cols[3]:SetText(Format.Time(z.totalElapsed or 0))
+                    row.cols[4]:SetText("|cff8cf273" .. Format.Number(z.avgXph or 0) .. "|r")
+                    row.cols[5]:SetText("|cffffd647" .. Format.Money(z.avgGph or 0) .. "|r")
+                    row.cols[6]:SetText(Format.Money(z.totalGold or 0))
+                    row:Show()
+                else
+                    row.zoneData = nil
+                    row:Hide()
+                end
+            end
+        end
+
+        self:RefreshActiveBanner()
+        return
+    end
+
+    if frame.zonesPanel then
+        frame.zonesPanel:Hide()
+    end
+    frame.headerScroll:Show()
+    frame.rowsScroll:Show()
 
     -- Update sort indicators on column headers
     local sortBy, sortDesc = fs:GetSortConfig()

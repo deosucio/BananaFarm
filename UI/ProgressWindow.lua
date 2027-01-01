@@ -5,7 +5,7 @@ local Format = ns.Format
 
 local ProgressWindow = {
     frame = nil,
-    activeMainTab = "daily", -- "daily", "dailySummary", or "levels"
+    activeMainTab = "overview", -- "overview", "economy", "loot", "daily", "dailySummary", or "levels"
     selectedDailyChar = nil, -- nil = current character
     dailyScrollOffset = 0,
     cachedDailyDays = {},
@@ -53,14 +53,15 @@ local LEVEL_COLUMNS = {
 }
 
 local DAILY_SUMMARY_COLUMNS = {
-    { key = "date", labelKey = "DAY_SUM_COL_DATE", width = 92, align = "CENTER" },
-    { key = "kills", labelKey = "DAY_SUM_COL_KILLS", width = 66, align = "RIGHT" },
-    { key = "pvpKills", labelKey = "DAY_SUM_COL_PVP", width = 56, align = "RIGHT" },
-    { key = "deaths", labelKey = "DAY_SUM_COL_DEATHS", width = 62, align = "RIGHT" },
-    { key = "looted", labelKey = "LVL_SUM_COL_LOOTED", width = 110, align = "RIGHT" },
-    { key = "vendor", labelKey = "LVL_SUM_COL_VENDOR", width = 110, align = "RIGHT" },
-    { key = "questGold", labelKey = "LVL_SUM_COL_QUEST_GOLD", width = 110, align = "RIGHT" },
-    { key = "total", labelKey = "LVL_SUM_COL_TOTAL", width = 124, align = "RIGHT" },
+    { key = "date", labelKey = "DAY_SUM_COL_DATE", width = 88, align = "CENTER" },
+    { key = "kills", labelKey = "DAY_SUM_COL_KILLS", width = 56, align = "RIGHT" },
+    { key = "pvpKills", labelKey = "DAY_SUM_COL_PVP", width = 46, align = "RIGHT" },
+    { key = "deaths", labelKey = "DAY_SUM_COL_DEATHS", width = 54, align = "RIGHT" },
+    { key = "looted", labelKey = "LVL_SUM_COL_LOOTED", width = 94, align = "RIGHT" },
+    { key = "vendor", labelKey = "LVL_SUM_COL_VENDOR", width = 94, align = "RIGHT" },
+    { key = "questGold", labelKey = "LVL_SUM_COL_QUEST_GOLD", width = 92, align = "RIGHT" },
+    { key = "auctionGold", labelKey = "DAY_SUM_COL_AH", width = 96, align = "RIGHT" },
+    { key = "total", labelKey = "LVL_SUM_COL_TOTAL", width = 110, align = "RIGHT" },
 }
 
 local function IsTableColumnVisible(tableKey, colKey)
@@ -521,27 +522,63 @@ local function EnsureFrame()
     div1:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -HEADER_H)
     div1:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -HEADER_H)
 
-    -- 2. Main Top Tabs: Daily Progress | Daily Summary | Level Summary
+    -- 2. Main Top Tabs: Overview | Economy | Loot & AH | Daily Progress | Daily Summary | Levels
     local mainTabY = -HEADER_H - math.floor(MAIN_TABS_H / 2) - 2
-    local mainTabDaily = CreateFlatButton(frame, 148, 22, Theme.COLORS.HEADER_BLUE, function()
+    local tabW = 120
+    local tabGap = 5
+
+    local mainTabOverview = CreateFlatButton(frame, tabW, 22, Theme.COLORS.GOLD_YELLOW, function()
+        ProgressWindow:SetMainTab("overview")
+    end)
+    mainTabOverview:SetPoint("LEFT", frame, "TOPLEFT", 12, mainTabY)
+    frame.mainTabOverview = mainTabOverview
+
+    local mainTabEconomy = CreateFlatButton(frame, tabW, 22, Theme.COLORS.GOLD_YELLOW, function()
+        ProgressWindow:SetMainTab("economy")
+    end)
+    mainTabEconomy:SetPoint("LEFT", mainTabOverview, "RIGHT", tabGap, 0)
+    frame.mainTabEconomy = mainTabEconomy
+
+    local mainTabLoot = CreateFlatButton(frame, tabW, 22, Theme.COLORS.ACCENT_GREEN, function()
+        ProgressWindow:SetMainTab("loot")
+    end)
+    mainTabLoot:SetPoint("LEFT", mainTabEconomy, "RIGHT", tabGap, 0)
+    frame.mainTabLoot = mainTabLoot
+
+    local mainTabDaily = CreateFlatButton(frame, tabW, 22, Theme.COLORS.HEADER_BLUE, function()
         ProgressWindow:SetMainTab("daily")
     end)
-    mainTabDaily:SetPoint("LEFT", frame, "TOPLEFT", 12, mainTabY)
+    mainTabDaily:SetPoint("LEFT", mainTabLoot, "RIGHT", tabGap, 0)
     frame.mainTabDaily = mainTabDaily
 
-    local mainTabDailySum = CreateFlatButton(frame, 148, 22, Theme.COLORS.GOLD_YELLOW, function()
+    local mainTabDailySum = CreateFlatButton(frame, tabW, 22, Theme.COLORS.HEADER_BLUE, function()
         ProgressWindow:SetMainTab("dailySummary")
     end)
-    mainTabDailySum:SetPoint("LEFT", mainTabDaily, "RIGHT", 6, 0)
+    mainTabDailySum:SetPoint("LEFT", mainTabDaily, "RIGHT", tabGap, 0)
     frame.mainTabDailySum = mainTabDailySum
 
-    local mainTabLevels = CreateFlatButton(frame, 148, 22, Theme.COLORS.ACCENT_GREEN, function()
+    local mainTabLevels = CreateFlatButton(frame, tabW, 22, Theme.COLORS.ACCENT_GREEN, function()
         ProgressWindow:SetMainTab("levels")
     end)
-    mainTabLevels:SetPoint("LEFT", mainTabDailySum, "RIGHT", 6, 0)
+    mainTabLevels:SetPoint("LEFT", mainTabDailySum, "RIGHT", tabGap, 0)
     frame.mainTabLevels = mainTabLevels
 
     local contentTopY = -HEADER_H - MAIN_TABS_H - 4
+
+    -- Hub Pages Host (Overview, Economy, Loot & AH)
+    local hubHost = CreateFrame("Frame", nil, frame)
+    hubHost:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, contentTopY)
+    hubHost:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, FOOTER_H + 2)
+    frame.hubHost = hubHost
+
+    if ns.HubPages then
+        frame.overviewPage = ns.HubPages:BuildOverviewPage(hubHost)
+        frame.overviewPage:Hide()
+        frame.economyPage = ns.HubPages:BuildEconomyPage(hubHost)
+        frame.economyPage:Hide()
+        frame.lootPage = ns.HubPages:BuildLootPage(hubHost)
+        frame.lootPage:Hide()
+    end
 
     -- =========================================================================
     -- PAGE 1: DAILY PROGRESS (Existing Multi-Alt Charts)
@@ -1064,13 +1101,27 @@ local function EnsureFrame()
     frame.footerHint = footerHint
 
     ProgressWindow.frame = frame
+    if ns.Ledger and ns.Ledger.RegisterCallback then
+        ns.Ledger:RegisterCallback(function()
+            if ProgressWindow:IsShown() then
+                ProgressWindow:Refresh()
+            end
+        end)
+    end
+    if ns.LootLedger and ns.LootLedger.RegisterCallback then
+        ns.LootLedger:RegisterCallback(function()
+            if ProgressWindow:IsShown() then
+                ProgressWindow:Refresh()
+            end
+        end)
+    end
     ProgressWindow:RefreshLabels()
     return frame
 end
 
 function ProgressWindow:SetMainTab(tabId)
-    if tabId ~= "daily" and tabId ~= "dailySummary" and tabId ~= "levels" then
-        tabId = "daily"
+    if tabId ~= "overview" and tabId ~= "economy" and tabId ~= "loot" and tabId ~= "daily" and tabId ~= "dailySummary" and tabId ~= "levels" then
+        tabId = "overview"
     end
     self.activeMainTab = tabId
     self:Refresh()
@@ -1082,7 +1133,10 @@ function ProgressWindow:RefreshLabels()
         return
     end
     local L = ns.L
-    frame.titleText:SetText(L["PROG_WINDOW_TITLE"])
+    frame.titleText:SetText(L["HUB_WINDOW_TITLE"] or L["PROG_WINDOW_TITLE"])
+    if frame.mainTabOverview then frame.mainTabOverview.label:SetText(L["HUB_TAB_OVERVIEW"] or "Overview") end
+    if frame.mainTabEconomy then frame.mainTabEconomy.label:SetText(L["HUB_TAB_ECONOMY"] or "Economy") end
+    if frame.mainTabLoot then frame.mainTabLoot.label:SetText(L["HUB_TAB_LOOT"] or "Loot & AH") end
     frame.mainTabDaily.label:SetText(L["PROG_MAIN_TAB_DAILY"])
     frame.mainTabDailySum.label:SetText(L["PROG_MAIN_TAB_DAILY_SUM"])
     frame.mainTabLevels.label:SetText(L["PROG_MAIN_TAB_LEVELS"])
@@ -1504,6 +1558,9 @@ function ProgressWindow:RenderDailySummaryRows()
             row.cells.looted:SetText(FormatOptionalMoney(entry.lootedGold))
             row.cells.vendor:SetText(FormatOptionalMoney(entry.vendorGold))
             row.cells.questGold:SetText(FormatOptionalMoney(entry.questGold))
+            if row.cells.auctionGold then
+                row.cells.auctionGold:SetText(FormatOptionalMoney(entry.auctionGold))
+            end
             row.cells.total:SetText(FormatOptionalMoney(entry.totalGoldEarned))
             row:Show()
         else
@@ -1545,13 +1602,17 @@ function ProgressWindow:RefreshDailySummary()
             Format.Number(focusDay.pvpKills or 0),
             Format.Number(focusDay.deaths or 0)
         ))
-        frame.dayCurCard.line2:SetText(string.format(
+        local line2Base = string.format(
             L["DAY_SUM_LINE2_FMT"],
             Format.Money(focusDay.lootedGold or 0),
             Format.Money(focusDay.vendorGold or 0),
             Format.Money(focusDay.questGold or 0),
             Format.Money(focusDay.totalGoldEarned or 0)
-        ))
+        )
+        if (focusDay.auctionGold or 0) > 0 then
+            line2Base = line2Base .. "  |  " .. (L["DAY_SUM_COL_AH"] or "AH Sales") .. ": " .. Format.Money(focusDay.auctionGold)
+        end
+        frame.dayCurCard.line2:SetText(line2Base)
     else
         frame.dayCurCard.titleText:SetText("")
         frame.dayCurCard.line1:SetText("")
@@ -1570,17 +1631,41 @@ function ProgressWindow:Refresh()
     end
     local L = ns.L
 
+    local isOverview = (self.activeMainTab == "overview")
+    local isEconomy = (self.activeMainTab == "economy")
+    local isLoot = (self.activeMainTab == "loot")
     local isDaily = (self.activeMainTab == "daily")
     local isDailySum = (self.activeMainTab == "dailySummary")
     local isLevels = (self.activeMainTab == "levels")
+
+    if frame.mainTabOverview then SetButtonSelected(frame.mainTabOverview, isOverview) end
+    if frame.mainTabEconomy then SetButtonSelected(frame.mainTabEconomy, isEconomy) end
+    if frame.mainTabLoot then SetButtonSelected(frame.mainTabLoot, isLoot) end
     SetButtonSelected(frame.mainTabDaily, isDaily)
     SetButtonSelected(frame.mainTabDailySum, isDailySum)
     SetButtonSelected(frame.mainTabLevels, isLevels)
 
-    if isDaily then
+    if frame.overviewPage then frame.overviewPage:Hide() end
+    if frame.economyPage then frame.economyPage:Hide() end
+    if frame.lootPage then frame.lootPage:Hide() end
+    frame.dailyPage:Hide()
+    frame.dailySumPage:Hide()
+    frame.levelsPage:Hide()
+
+    if isOverview and frame.overviewPage and ns.HubPages then
+        frame.overviewPage:Show()
+        frame.footerHint:SetText(L["HUB_FOOTER_OVERVIEW"] or "Banana Farm Hub — Gold, Auction House, Active Farm & Daily Activity")
+        ns.HubPages:RefreshOverview(frame.overviewPage)
+    elseif isEconomy and frame.economyPage and ns.HubPages then
+        frame.economyPage:Show()
+        frame.footerHint:SetText(L["HUB_FOOTER_ECONOMY"] or "Scroll to browse · Automatic gold accounting across all characters")
+        ns.HubPages:RefreshEconomy(frame.economyPage)
+    elseif isLoot and frame.lootPage and ns.HubPages then
+        frame.lootPage:Show()
+        frame.footerHint:SetText(L["HUB_FOOTER_LOOT"] or "Click any item to set a custom price or exclude from AH · Shift+Click to link")
+        ns.HubPages:RefreshLoot(frame.lootPage)
+    elseif isDaily then
         frame.dailyPage:Show()
-        frame.dailySumPage:Hide()
-        frame.levelsPage:Hide()
         frame.footerHint:SetText(L["PROG_FOOTER_HINT"])
 
         if ns.DailyProgress then
@@ -1604,14 +1689,10 @@ function ProgressWindow:Refresh()
             self:RenderChart()
         end
     elseif isDailySum then
-        frame.dailyPage:Hide()
         frame.dailySumPage:Show()
-        frame.levelsPage:Hide()
         frame.footerHint:SetText(L["DAY_SUM_FOOTER_HINT"])
         self:RefreshDailySummary()
     else
-        frame.dailyPage:Hide()
-        frame.dailySumPage:Hide()
         frame.levelsPage:Show()
         frame.footerHint:SetText(L["LVL_SUM_FOOTER_HINT"])
         self:RefreshLevelSummary()

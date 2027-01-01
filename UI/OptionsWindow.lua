@@ -1230,6 +1230,21 @@ local function BuildTabbedOptionsUI(container, isEmbedded)
                 end
             end))
             btnResetLootPos:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
+            y = y - 24
+
+            local cbLootTooltip = Track(CreateCheckbox(
+                page,
+                420,
+                pal,
+                function() return ns.L["LOOT_LEDGER_OPT_TOOLTIP"] end,
+                function() return ns.LootLedger and ns.LootLedger:IsTooltipEnabled() end,
+                function()
+                    if ns.LootLedger then
+                        ns.LootLedger:SetTooltipEnabled(not ns.LootLedger:IsTooltipEnabled())
+                    end
+                end
+            ))
+            cbLootTooltip:SetPoint("TOPLEFT", page, "TOPLEFT", 0, y)
             y = y - 28
 
             BuildModuleIndicatorsBlock(page, mod, pal, y)

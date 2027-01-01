@@ -1,5 +1,17 @@
 =======
 
+v2.0.0 — Banana Farm Statistics Hub, Gold Accounting, Loot & AH Ledger & Best Zones
++ Statistics Hub (Overview Dashboard): Redesigned /bfarm progress into a unified hub featuring an executive Overview with Current Gold, account-wide totals, Today/7d net trends, Gold Goal progress bar, live Active Farm controls, Top Auction House Sales (with timeframe selector), Top Income/Expenses (7d), and Today's Activity snapshot.
++ Automatic Gold Accounting (Economy): New Economy tab with Balance (by Category / Zone / Character), searchable Transactions, and multi-character Gold Overview across Repairs, Flight Paths, Vendor, Auction House, Mailbox, Quests, Looted Coins, Trade, Trainer, Bank, and Other — with automatic loot coin classification and mailbox deduplication.
++ Persistent Loot & Auction House Ledger: New Loot & AH tab tracking every item you loot (inside or outside farm runs), Vendor Sales, and real Auction House Sales (captured from unread/read mailbox notices including bulk "Open All"). Click any item to set a custom unit price, force Vendor-only (exclude AH), or ignore (0c).
++ Enhanced Item Tooltips: Displays Looted count, Sold to Vendor totals, and My AH Sales totals (hold Shift to reveal average unit AH sale price).
++ Best Zones Ranking (Farm Sessions): Added a ranked Best Zones tab alongside Sessions comparing saved runs by weighted Avg Gold/h, Avg XP/h, Total Gold, Runs, and Total Time with #1/#2/#3 badges and tooltips.
++ Daily Summary AH Sales Column: Added AH Sales tracking to Daily Summary.
+* Slim Scrollbars & Unified Filter Pills: Added draggable vertical scrollbars to Economy, Loot & AH, Best Zones, and Farm Detail loot lists, and visually separated view tabs from filter dropdown pills across both the Hub and Farm Sessions.
+
+
+=======
+
 v1.6.0 — PvP Honor Module, Battleground Tracking & Optional Reputation Module
 + Honor (PvP) Module: Added a new crimson-themed Honor card (enabled by default below XP & Gold; right-click anytime to customize or hide/disable). Tracks Honor/h, Session Honor, Session HKs, Honor/Kill, Today's HKs, Lifetime HKs, Current Honor Points (automatically read from Currency tab with cap), and Honor Goals.
 + Battleground Farm Session Honor: Farm Sessions now track Honor Gained and Honor/h strictly inside Battlegrounds, and entering a Battleground offers to open the Farm Detail HUD with Honor metrics ready.

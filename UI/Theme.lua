@@ -640,3 +640,91 @@ function Theme:CreatePauseButton(parent, tooltipGetter, onClick)
     AttachTooltip(btn, tooltipGetter)
     return btn
 end
+
+-- Slim draggable vertical scrollbar indicator for scrollable lists
+function Theme:CreateScrollBar(parent, accentColor, onOffsetChanged)
+    local c = accentColor or self.COLORS.HEADER_BLUE
+    local track = CreateFrame("Frame", nil, parent)
+    track:SetWidth(6)
+    track:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, -3)
+    track:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -2, 3)
+    track:EnableMouse(true)
+
+    local bg = self:CreateSolidTexture(track, "BACKGROUND", c[1], c[2], c[3], 0.12)
+    bg:SetAllPoints(track)
+
+    local thumb = CreateFrame("Button", nil, track)
+    thumb:SetWidth(6)
+    thumb:SetHeight(24)
+    thumb:SetPoint("TOP", track, "TOP", 0, 0)
+    thumb:EnableMouse(true)
+    thumb:RegisterForClicks("LeftButtonUp")
+
+    local thumbTex = self:CreateSolidTexture(thumb, "ARTWORK", c[1], c[2], c[3], 0.65)
+    thumbTex:SetAllPoints(thumb)
+    local thumbHover = self:CreateSolidTexture(thumb, "HIGHLIGHT", c[1], c[2], c[3], 0.95)
+    thumbHover:SetAllPoints(thumb)
+
+    track._maxScroll = 0
+    track._offset = 0
+    track._dragging = false
+    track._dragStartY = 0
+    track._dragStartOffset = 0
+
+    thumb:SetScript("OnMouseDown", function(_, btn)
+        if btn == "LeftButton" and track._maxScroll > 0 then
+            track._dragging = true
+            local _, curY = GetCursorPosition()
+            local scale = track:GetEffectiveScale() or 1
+            track._dragStartY = curY / scale
+            track._dragStartOffset = track._offset
+        end
+    end)
+    thumb:SetScript("OnMouseUp", function()
+        track._dragging = false
+    end)
+    thumb:SetScript("OnUpdate", function()
+        if not track._dragging or track._maxScroll <= 0 then
+            return
+        end
+        if not IsMouseButtonDown("LeftButton") then
+            track._dragging = false
+            return
+        end
+        local _, curY = GetCursorPosition()
+        local scale = track:GetEffectiveScale() or 1
+        local dy = track._dragStartY - (curY / scale)
+        local trackH = math.max(1, (track:GetHeight() or 100) - (thumb:GetHeight() or 20))
+        local newOffset = math.floor(track._dragStartOffset + (dy / trackH) * track._maxScroll + 0.5)
+        newOffset = math.max(0, math.min(track._maxScroll, newOffset))
+        if newOffset ~= track._offset then
+            track._offset = newOffset
+            if onOffsetChanged then
+                onOffsetChanged(newOffset)
+            end
+        end
+    end)
+
+    function track:Update(offset, visibleCount, totalCount)
+        local maxScroll = math.max(0, (totalCount or 0) - (visibleCount or 1))
+        self._maxScroll = maxScroll
+        if maxScroll <= 0 then
+            self._offset = 0
+            self:Hide()
+            return
+        end
+        self:Show()
+        offset = math.max(0, math.min(maxScroll, offset or 0))
+        self._offset = offset
+        local trackH = math.max(24, self:GetHeight() or 100)
+        local thumbH = math.max(18, math.floor(trackH * (visibleCount / totalCount)))
+        thumb:SetHeight(thumbH)
+        local avail = math.max(1, trackH - thumbH)
+        local yOff = math.floor((offset / maxScroll) * avail + 0.5)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", self, "TOP", 0, -yOff)
+    end
+
+    track:Hide()
+    return track
+end

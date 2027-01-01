@@ -222,6 +222,7 @@ local function EnsureDailyEntryFields(entry, dateStr, dayNum)
     entry.lootedGold = entry.lootedGold or 0
     entry.vendorGold = entry.vendorGold or 0
     entry.questGold = entry.questGold or 0
+    entry.auctionGold = entry.auctionGold or 0
     entry.mailGold = entry.mailGold or 0
     entry.otherGold = entry.otherGold or 0
     entry.totalGoldEarned = entry.totalGoldEarned or 0
@@ -479,6 +480,23 @@ function DailyProgress:OnChatMoney(msg)
         end
     else
         self.pendingLootedCopper = (self.pendingLootedCopper or 0) + copper
+    end
+    self:NotifyUI()
+end
+
+function DailyProgress:RecordAuctionGold(copper)
+    copper = tonumber(copper) or 0
+    if copper <= 0 then
+        return
+    end
+    local entry = self:GetOrCreateTodayEntry()
+    if not entry then
+        return
+    end
+    entry.auctionGold = (entry.auctionGold or 0) + copper
+    -- If this mail gold was just counted under mailGold, move it cleanly to auctionGold
+    if (entry.mailGold or 0) >= copper then
+        entry.mailGold = entry.mailGold - copper
     end
     self:NotifyUI()
 end
@@ -1280,6 +1298,7 @@ function DailyProgress:GetCharacterDailySummary(charKey)
                 lootedGold = entry.lootedGold,
                 vendorGold = entry.vendorGold,
                 questGold = entry.questGold,
+                auctionGold = entry.auctionGold,
                 mailGold = entry.mailGold,
                 otherGold = entry.otherGold,
                 totalGoldEarned = entry.totalGoldEarned,

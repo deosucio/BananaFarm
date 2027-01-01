@@ -58,6 +58,11 @@ end
 
 function Price:GetActiveSourceShortName(preferred)
     local L = ns.L
+    if preferred == "custom" then
+        return L["GOLD_SOURCE_SHORT_CUSTOM"] or "Custom"
+    elseif preferred == "ignored" then
+        return L["GOLD_SOURCE_SHORT_IGNORED"] or "Ignored"
+    end
     local src = self:ResolveEffectiveSource(preferred)
     if src == "tsm" then
         return L["GOLD_SOURCE_SHORT_TSM"]
@@ -149,6 +154,20 @@ local function ComputeKnownItemValue(itemLink, preferredSource)
 
     vendorPrice = tonumber(vendorPrice) or 0
     local itemID = tonumber(itemLink:match("item:(%d+)"))
+
+    -- Check user custom price overrides / AH exclusions (LootLedger)
+    if itemID and ns.LootLedger and ns.LootLedger.GetItemOverride then
+        local ov = ns.LootLedger:GetItemOverride(itemID)
+        if ov then
+            if ov.mode == "ignore" then
+                return 0, "ignored", true
+            elseif ov.mode == "custom" then
+                return tonumber(ov.copper) or 0, "custom", true
+            elseif ov.mode == "vendor_only" then
+                return vendorPrice, "vendor", true
+            end
+        end
+    end
 
     -- Poor (gray, quality 0), Bind on Pickup (1), and Quest items (4) cannot be auctioned -> always use Vendor price
     if itemQuality == 0 or bindType == 1 or bindType == 4 then

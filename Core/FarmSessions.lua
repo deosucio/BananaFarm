@@ -185,6 +185,9 @@ function FarmSessions:NotifyChange()
     if ns.StackManager and ns.StackManager.RefreshFarmButtonState then
         ns.StackManager:RefreshFarmButtonState()
     end
+    if ns.ProgressWindow and ns.ProgressWindow.IsShown and ns.ProgressWindow:IsShown() then
+        ns.ProgressWindow:Refresh()
+    end
 end
 
 function FarmSessions:HasActiveOrPausedRun()
@@ -595,6 +598,82 @@ function FarmSessions:GetFilteredSortedRuns()
     end)
 
     return result
+end
+
+function FarmSessions:GetBestZonesSummary(priceMode, filterChar, sortBy)
+    local fdb = self:GetDB()
+    priceMode = priceMode or self:GetPriceMode()
+    filterChar = filterChar or self:GetFilterChar()
+    sortBy = sortBy or "avgGph"
+
+    local byZone = {}
+    for _, run in ipairs(fdb.runs) do
+        local matchChar = (filterChar == "ALL" or run.charKey == filterChar)
+        if matchChar then
+            local zoneName = (type(run.zone) == "string" and run.zone ~= "") and run.zone or (ns.L["FARM_UNKNOWN_ZONE"] or "Unknown")
+            local zKey = zoneName:lower()
+            local z = byZone[zKey]
+            if not z then
+                z = {
+                    zone = zoneName,
+                    runs = 0,
+                    totalElapsed = 0,
+                    totalXP = 0,
+                    totalGold = 0,
+                    totalMobs = 0,
+                    totalItems = 0,
+                    bestGph = 0,
+                    lastUpdated = 0,
+                }
+                byZone[zKey] = z
+            end
+
+            local elapsed = self:GetRunElapsed(run)
+            local runGold = self:GetRunGoldTotal(run, priceMode)
+            local _, runGph = self:GetRunRates(run, priceMode)
+
+            z.runs = z.runs + 1
+            z.totalElapsed = z.totalElapsed + elapsed
+            z.totalXP = z.totalXP + (run.xpGained or 0)
+            z.totalGold = z.totalGold + runGold
+            z.totalMobs = z.totalMobs + (run.mobsKilled or 0)
+            z.totalItems = z.totalItems + (run.lootCount or 0)
+            if runGph > z.bestGph then
+                z.bestGph = runGph
+            end
+            local ts = run.updatedAt or run.createdAt or 0
+            if ts > z.lastUpdated then
+                z.lastUpdated = ts
+            end
+        end
+    end
+
+    local results = {}
+    for _, z in pairs(byZone) do
+        local hours = (z.totalElapsed > 0) and (z.totalElapsed / 3600) or 0
+        z.avgGph = (hours > 0) and math.floor((z.totalGold / hours) + 0.5) or 0
+        z.avgXph = (hours > 0) and math.floor((z.totalXP / hours) + 0.5) or 0
+        table.insert(results, z)
+    end
+
+    table.sort(results, function(a, b)
+        if sortBy == "avgXph" then
+            if a.avgXph ~= b.avgXph then return a.avgXph > b.avgXph end
+        elseif sortBy == "totalGold" then
+            if a.totalGold ~= b.totalGold then return a.totalGold > b.totalGold end
+        elseif sortBy == "totalElapsed" then
+            if a.totalElapsed ~= b.totalElapsed then return a.totalElapsed > b.totalElapsed end
+        elseif sortBy == "runs" then
+            if a.runs ~= b.runs then return a.runs > b.runs end
+        elseif sortBy == "zone" then
+            return (a.zone or ""):lower() < (b.zone or ""):lower()
+        else
+            if a.avgGph ~= b.avgGph then return a.avgGph > b.avgGph end
+        end
+        return (a.totalGold or 0) > (b.totalGold or 0)
+    end)
+
+    return results
 end
 
 -- Event handlers (only accumulate when a farm session is actively running)

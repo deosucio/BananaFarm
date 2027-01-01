@@ -4,6 +4,19 @@ Documento vivo para registrar, priorizar y evaluar futuras funcionalidades y mej
 
 ---
 
+## Publicado (v2.0.0) — Banana Farm Hub (Estadísticas, Economía, Botín y Subasta)
+
+- [x] **Fase 1 — Motor de Contabilidad de Oro + Ventas reales de AH** (`Core/Ledger.lua`)
+  - Captura automática de transacciones por categoría (Reparaciones, Rutas de vuelo, Vendedor, Subasta, Correo, Misiones, Monedas loteadas, Comercio, Instructor, Banco), registro de ventas reales en AH por ítem e instantánea de oro por personaje/reino/facción.
+- [x] **Fase 2 — Registro Persistente de Botín + Precios Propios / Excluidos + Tooltips** (`Core/LootLedger.lua`, `Core/Price.lua`)
+  - Catálogo histórico global de todos los ítems loteados, overrides de precio manual / exclusión de valoración AH, y línea opcional en tooltips con historial de botín y ventas AH.
+- [x] **Fase 3 — Rediseño de Estadísticas: "Banana Farm Hub"** (`UI/HubPages.lua`, `UI/ProgressWindow.lua`)
+  - Portada **Resumen (Dashboard)** + pestañas **Economía** (Balance / Transacciones / Personajes), **Botín y Subasta**, y las vistas actuales de **Progreso Diario**.
+- [x] **Fase 4 — Mejores Zonas en Farm Sessions** (`Core/FarmSessions.lua`, `UI/FarmWindow.lua`)
+  - Sub-pestaña **Mejores zonas** agrupando runs guardadas por zona/mazmorra (runs, tiempo total, promedio Oro/h y XP/h, ranking `#1/#2/#3` y tooltip detallado).
+
+---
+
 ## Publicado (v1.6.0)
 
 - [x] **Módulo de Honor (PvP)** (`Modules/Honor.lua`, `Core/FarmSessions.lua`, `UI/FarmDetailWindow.lua`, `UI/OptionsWindow.lua`)
